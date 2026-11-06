@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1.2 - 2026-11-06
+
+- Options window in the Auction House style, with a UI scale slider (0.7 to 1.3, saved, applied live).
+- Mailbox full: a refused delivery shows "Mailbox Full" and the rejected stack is taken out of the send slot.
+- Orders can be cancelled while deliveries are in transit. Deliveries sent before the cancel stay valid, later ones are a mismatch.
+- The window that the mailbox opened closes with the mailbox; a window you opened yourself stays open.
+- Data is guild-scoped: orders and history are stored per realm and guild. A character without a guild has no market ("Join a guild to use EGM"). Orders of players who are not guild members are hidden, and nothing is relayed before the guild roster is known.
+
+## 0.1.1 - 2026-11-05
+
+- The trace export only runs with `/egm debug`.
+- Create Order: delivery note at the bottom of the result list, 13 result rows.
+- Inbox: the client's "(COD)" subject prefix is stripped so C.O.D. deliveries are recognized.
+- Paying or returning a C.O.D. through the normal mailbox is recorded; "Mark Received" in My Orders for deliveries paid before EGM saw them.
+- Statistics: meter layout with class colors, ranks and tooltips; online status updates at once.
+- Fixes: addon messages no longer contain a bare pipe (WoW refused them), attaching works with other mail addons, item icon and stack size read in the 1.12 order.
+
+## 0.1.0 - 2026-11-05
+
+- First version: guild buy orders with C.O.D. delivery, event journal with guild sync, C.O.D. mail queue and inbox validation, Auction House style window with Browse, Create Order, My Orders and Statistics, minimap button and options.
