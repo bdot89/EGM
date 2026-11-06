@@ -416,15 +416,18 @@ local function collectFilteredOrders()
         local buyer = strOr(o.buyer, "")
         local online = isBuyerOnline(buyer)
         local inBags = getBagCount(o.item)
+        local own = (buyer ~= "" and buyer == me)
         local deliverable = openQty
         if inBags < deliverable then
           deliverable = inBags
         end
-        if deliverable < 0 then
+        -- you cannot send mail to yourself: an own order is never deliverable
+        if deliverable < 0 or own then
           deliverable = 0
         end
         local unitPrice = numOr(o.price, 0)
         local payout = deliverable * unitPrice
+        local total = openQty * unitPrice
         local exp = numOr(o.exp, 0)
 
         local keep = true
@@ -465,6 +468,8 @@ local function collectFilteredOrders()
             bags = inBags,
             deliverable = deliverable,
             payout = payout,
+            total = total,
+            own = own,
             exp = exp,
           })
         end
@@ -798,6 +803,10 @@ local function layoutRowForOrder(row)
   row.c4:SetPoint("LEFT", row, "LEFT", 288, 0)
   row.c5:SetPoint("LEFT", row, "LEFT", 358, 0)
   row.c6:SetPoint("LEFT", row, "LEFT", 396, 0)
+  -- same offset to the column headers as c2..c6 (header x - 192); without a point a FontString is never drawn
+  row.c7:SetPoint("LEFT", row, "LEFT", 438, 0)
+  row.c8:SetPoint("LEFT", row, "LEFT", 488, 0)
+  row.c9:SetPoint("LEFT", row, "LEFT", 556, 0)
   row.c7:Show()
   row.c8:Show()
   row.c9:Show()
@@ -928,7 +937,9 @@ local function refreshRows()
       row.c1:SetText(nameDisp)
       row.c2:SetText(buyerDisp)
 
-      if e.online then
+      if e.own then
+        row.c3:SetText("|cff69ccf0Yours|r")
+      elseif e.online then
         row.c3:SetText("|cff20ff20Online|r")
       else
         row.c3:SetText("|cff888888Offline|r")
@@ -937,10 +948,15 @@ local function refreshRows()
       row.c4:SetText(formatMoney(e.price))
       row.c5:SetText(tostring(e.open))
       row.c6:SetText(tostring(e.bags))
-      row.c7:SetText(tostring(e.deliverable))
+      if e.own then
+        row.c7:SetText("|cff777777-|r")
+      else
+        row.c7:SetText(tostring(e.deliverable))
+      end
 
       if e.deliverable <= 0 then
-        row.c8:SetText("|cff777777-|r")
+        -- nothing to deliver now (none in bags, or your own order): the order's total value in grey
+        row.c8:SetText("|cff777777" .. formatMoneyPlain(e.total or 0) .. "|r")
       elseif e.online then
         row.c8:SetText(formatMoney(e.payout))
       else

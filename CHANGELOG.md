@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 - 2026-11-06
+
+- Browse: the Deliv., Payout and Expires columns are shown (they stayed empty before).
+- Browse: your own orders are marked "Yours" and are never deliverable (you cannot mail yourself); "Deliverable only" hides them.
+- Browse: an order you cannot deliver right now shows its total value in grey under Payout.
+- Options window: the empty slots of the bottom bar show the version and the buttons Defaults and Reset.
+
 ## 0.1.2 - 2026-11-06
 
 - Options window in the Auction House style, with a UI scale slider (0.7 to 1.3, saved, applied live).
