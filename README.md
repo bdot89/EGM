@@ -6,7 +6,7 @@ A guild member posts what he wants to buy and at which price; other members deli
 C.O.D. and get paid on pickup. EGM keeps the orders in sync between guildmates, sends the mails for
 you, and checks every incoming C.O.D. against the order before you pay. Standalone, no dependencies.
 
-<img src="screenshots/hero.png" alt="EGM Create Order tab: searching an item by name, with its tooltip" width="100%">
+<img src="screenshots/hero-0.1.5.png" alt="EGM Create Order tab: searching an item by name, with its tooltip" width="100%">
 
 > **Early test version.** EGM is new, so use it at your own risk. It only works between members of the same
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
