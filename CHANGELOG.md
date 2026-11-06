@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 - 2026-11-06
+
+- Create Order: duration 7 days in addition to 24 and 48 hours; time left of 48 hours and more reads in days ("6d 23h").
+- Statistics: a left filter list like Browse (Volume / Fulfillment / Payment, All Time / 30 Days / 7 Days); the bottom bar shows the current choice and Close.
+
 ## 0.1.4 - 2026-11-06
 
 - Item tooltips list the open guild orders of the item: total open, best unit price and buyer, plus the top three orders (your own are marked). Works in bags, bank, character, loot, vendor, auction, trade, mail, crafting and chat links. Option "Show guild orders in item tooltips" (on by default).

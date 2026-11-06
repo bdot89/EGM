@@ -2,7 +2,7 @@
 -- right list = own open orders (like the Auctions list), bottom right = Close. AuctionFrame coordinates.
 EGM = EGM or {}
 local T = {}
-local f, itemBtn, itemName, linkBox, qtyBox, gBox, sBox, cBox, r24, r48, totalText, budgetText, errText, createBtn
+local f, itemBtn, itemName, linkBox, qtyBox, gBox, sBox, cBox, r24, r48, r7d, totalText, budgetText, errText, createBtn
 local rows = {}
 local ROWS, ROW_H = 13, 21
 local heads = {}
@@ -85,7 +85,7 @@ local function update()
   budgetText:SetText("Budget: " .. EGM.Util.money(math.max(0, avail)))
   local why = EGM.Budget and EGM.Budget.blocked()
   if why then errText:SetText("|cffff2020" .. why .. "|r") end
-  r24:SetChecked(hours == 24); r48:SetChecked(hours == 48)
+  r24:SetChecked(hours == 24); r48:SetChecked(hours == 48); r7d:SetChecked(hours == 168)
   if cur.item and num(qtyBox) > 0 and price() > 0 and not why then createBtn:Enable() else createBtn:Disable() end
   refreshList()
 end
@@ -231,8 +231,10 @@ function T.build(parent)
   text(f, "GameFontNormalSmall", 166, -170, "|cffeda55fc|r")
 
   text(f, "GameFontNormalSmall", 28, -203, "Duration")
-  r24 = radio("EGMCreate24", 31, -217, "24 Hours", 24)
-  r48 = radio("EGMCreate48", 31, -237, "48 Hours", 48)
+  -- three rows at 16 px so they stay inside the first box (ends near y -264)
+  r24 = radio("EGMCreate24", 31, -214, "24 Hours", 24)
+  r48 = radio("EGMCreate48", 31, -230, "48 Hours", 48)
+  r7d = radio("EGMCreate7d", 31, -246, "7 Days", 168)
 
   -- box 2 (y -278..-344): quantity + total = Create Auction's buyout price
   text(f, "GameFontNormalSmall", 28, -297, "Quantity")

@@ -1,6 +1,6 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.4"
+EGM.VERSION = "0.1.5"
 EGM.NO_GUILD = "Join a guild to use EGM"
 EGM.PROTO = 1
 
@@ -135,6 +135,8 @@ end
 function U.left(at)
   local s = (at or 0) - U.now()
   if s <= 0 then return "expired" end
+  -- 48 h and more read as days ("6d 23h"), below that in hours
+  if s >= 48 * 3600 then return math.floor(s / 86400) .. "d " .. math.floor(math.mod(s, 86400) / 3600) .. "h" end
   if s >= 3600 then return math.floor(s / 3600) .. "h" end
   return math.max(1, math.floor(s / 60)) .. "m"
 end

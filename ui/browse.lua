@@ -166,6 +166,9 @@ local function formatExpires(expUnix)
   if rem <= 0 then
     return "0m"
   end
+  if rem >= 48 * 3600 then   -- 7-day orders: "6d 23h" like My Orders
+    return string.format("%dd %dh", math.floor(rem / 86400), math.floor(math.mod(rem, 86400) / 3600))
+  end
   if rem >= 3600 then
     return string.format("%dh", math.floor(rem / 3600))
   end
@@ -1078,6 +1081,10 @@ local function createAuctionFilterButton(parent, name, labelText, anchorTo, x, y
   end)
   return btn
 end
+
+-- shared with the Statistics tab (same left list look)
+EGM.UI = EGM.UI or {}
+EGM.UI.filterButton = createAuctionFilterButton
 
 local function buildTopSearchArea(parent)
   -- Item Name (like BrowseName at 80,-41)

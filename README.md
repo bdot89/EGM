@@ -12,17 +12,16 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
-## What's new - 0.1.4 · 2026-11-06
+## What's new - 0.1.5 · 2026-11-06
+
+- **7-day orders.** Create Order offers 24 hours, 48 hours and 7 days; time left of two days and more reads in days.
+- **Statistics with a filter list** like Browse: pick Volume, Fulfillment or Payment and All Time, 30 Days or 7 Days on the left.
+
+Earlier in 0.1.4:
 
 - **Guild orders in item tooltips.** Hover any item (bags, bank, vendor, mail, auction, trade, chat links) to see its open guild orders: total open, best price and buyer, the top three orders. Can be switched off in the options.
 
   <img src="screenshots/tooltip.png" alt="Item tooltip with the open guild orders" width="392">
-
-Earlier in 0.1.3:
-
-- **Browse shows every column.** Deliv., Payout and Expires are filled; an order you cannot deliver right now shows its total value in grey.
-- **Your own orders are marked "Yours"** and never count as deliverable (you cannot mail yourself).
-- **Options:** Defaults and Reset buttons, version shown in the bottom bar.
 
 **Version history** - details in [CHANGELOG.md](CHANGELOG.md).
 
@@ -35,7 +34,7 @@ Earlier in 0.1.3:
       <sub><b>Browse</b> - orders you can deliver from your bags</sub>
     </td>
     <td align="center" width="50%">
-      <a href="screenshots/create.png"><img src="screenshots/create.png" width="400" alt="Create Order with the list of open orders"></a><br>
+      <a href="screenshots/create-0.1.5.png"><img src="screenshots/create-0.1.5.png" width="400" alt="Create Order with the list of open orders"></a><br>
       <sub><b>Create Order</b> - search any item, set price, quantity and duration</sub>
     </td>
   </tr>
@@ -45,7 +44,7 @@ Earlier in 0.1.3:
       <sub><b>My Orders</b> - state, deliveries and payments of your orders</sub>
     </td>
     <td align="center" width="50%">
-      <a href="screenshots/stats.png"><img src="screenshots/stats.png" width="400" alt="Statistics"></a><br>
+      <a href="screenshots/stats-0.1.5.png"><img src="screenshots/stats-0.1.5.png" width="400" alt="Statistics"></a><br>
       <sub><b>Statistics</b> - who delivers and who pays, by period</sub>
     </td>
   </tr>

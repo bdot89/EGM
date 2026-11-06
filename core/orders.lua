@@ -134,7 +134,7 @@ function O.create(item, name, tex, stack, price, qty, hours)
   if not item then return nil, "Choose an item." end
   if qty < 1 then return nil, "Quantity must be at least 1." end
   if price < 1 then return nil, "Set a unit price." end
-  if hours ~= 24 and hours ~= 48 then return nil, "Duration must be 24 or 48 hours." end
+  if hours ~= 24 and hours ~= 48 and hours ~= 168 then return nil, "Duration must be 24 hours, 48 hours or 7 days." end
   if not EGM.DB.hasGuild() then return nil, EGM.NO_GUILD end
   local why = B.blocked()
   if why then return nil, why end
