@@ -12,17 +12,17 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
-## What's new - 0.1.3 · 2026-11-06
+## What's new - 0.1.4 · 2026-11-06
+
+- **Guild orders in item tooltips.** Hover any item (bags, bank, vendor, mail, auction, trade, chat links) to see its open guild orders: total open, best price and buyer, the top three orders. Can be switched off in the options.
+
+  <img src="screenshots/tooltip.png" alt="Item tooltip with the open guild orders" width="392">
+
+Earlier in 0.1.3:
 
 - **Browse shows every column.** Deliv., Payout and Expires are filled; an order you cannot deliver right now shows its total value in grey.
 - **Your own orders are marked "Yours"** and never count as deliverable (you cannot mail yourself).
 - **Options:** Defaults and Reset buttons, version shown in the bottom bar.
-
-Earlier in 0.1.2:
-
-- **Guild-scoped data.** Orders and history are stored per realm and guild; a character without a guild has no market. Orders of non-members are hidden.
-- **Options window in the Auction House style**, with a UI scale slider (0.7 to 1.3).
-- **Mailbox-full handling and cancel in transit.** A refused delivery is reported as "Mailbox Full" and the stack is released; orders can be cancelled while deliveries are on the way.
 
 **Version history** - details in [CHANGELOG.md](CHANGELOG.md).
 

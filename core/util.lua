@@ -1,6 +1,6 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.3"
+EGM.VERSION = "0.1.4"
 EGM.NO_GUILD = "Join a guild to use EGM"
 EGM.PROTO = 1
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 - 2026-11-06
+
+- Item tooltips list the open guild orders of the item: total open, best unit price and buyer, plus the top three orders (your own are marked). Works in bags, bank, character, loot, vendor, auction, trade, mail, crafting and chat links. Option "Show guild orders in item tooltips" (on by default).
+
 ## 0.1.3 - 2026-11-06
 
 - Browse: the Deliv., Payout and Expires columns are shown (they stayed empty before).
