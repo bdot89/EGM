@@ -31,7 +31,7 @@ Earlier in 0.1.3:
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="screenshots/browse.png"><img src="screenshots/browse.png" width="400" alt="Browse"></a><br>
+      <a href="screenshots/browse-0.1.4.png"><img src="screenshots/browse-0.1.4.png" width="400" alt="Browse"></a><br>
       <sub><b>Browse</b> - orders you can deliver from your bags</sub>
     </td>
     <td align="center" width="50%">
