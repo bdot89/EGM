@@ -64,7 +64,7 @@ Earlier in 0.1.3:
 
 ## Options
 
-<img src="screenshots/options.png" alt="The EGM options window" width="410">
+<img src="screenshots/options-0.1.4.png" alt="The EGM options window" width="410">
 
 `/egm options` or the minimap button opens the options: whisper the buyer after a delivery, auto-pay verified C.O.D., open with the mailbox, minimap button and the UI scale slider.
 
