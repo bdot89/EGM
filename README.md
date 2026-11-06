@@ -16,6 +16,7 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 
 - **7-day orders.** Create Order offers 24 hours, 48 hours and 7 days; time left of two days and more reads in days.
 - **Statistics with a filter list** like Browse: pick Volume, Fulfillment or Payment and All Time, 30 Days or 7 Days on the left.
+- **Deliver asks first** and says exactly what is sent and charged; can be switched off in the options.
 
 Earlier in 0.1.4:
 

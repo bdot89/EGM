@@ -4,6 +4,9 @@
 
 - Create Order: duration 7 days in addition to 24 and 48 hours; time left of 48 hours and more reads in days ("6d 23h").
 - Statistics: a left filter list like Browse (Volume / Fulfillment / Payment, All Time / 30 Days / 7 Days); the bottom bar shows the current choice and Close.
+- Deliver and Retry ask first and say exactly what is sent (quantity, item, buyer, total C.O.D., number of mails); option "Confirm before delivering" (on by default).
+- My Orders: Mark Received and Cancel Remaining explain themselves on hover, also while they are greyed out.
+- Browse: clicking the deliver quantity selects it, so typing replaces the prefilled maximum.
 
 ## 0.1.4 - 2026-11-06
 

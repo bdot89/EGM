@@ -1086,6 +1086,45 @@ end
 EGM.UI = EGM.UI or {}
 EGM.UI.filterButton = createAuctionFilterButton
 
+-- Plain-text description of what a Deliver click does (shown in the confirm dialog)
+function B.deliverText(name, buyer, price, qty, mails)
+  local total = qty * price
+  local s = string.format("Send %dx %s to %s as C.O.D. for %s", qty, tostring(name), tostring(buyer), formatMoneyPlain(total))
+  if qty > 1 then s = s .. string.format(" (%d x %s)", qty, formatMoneyPlain(price)) end
+  if mails > 1 then s = s .. string.format(" in %d mails", mails) end
+  return s .. string.format("? You need a free bag slot to split the stack. %s pays when taking the mail; the gold comes to you by mail.", tostring(buyer))
+end
+
+-- Deliver / Retry: ask first (option "Confirm before delivering", default on), then send
+local pending
+function B.confirmSend(e, qty, isRetry)
+  if not e or not qty or qty < 1 then return end
+  local function run()
+    if EGM.Mail then
+      if isRetry then
+        if type(EGM.Mail.retry) == "function" then EGM.Mail.retry(e.oid) end
+      elseif type(EGM.Mail.deliver) == "function" then
+        EGM.Mail.deliver(e.oid, qty)
+      end
+    end
+    refreshBrowseTab()
+  end
+  local c = EGM.DB and EGM.DB.char
+  if (c and c.confirmDeliver == false) or not StaticPopup_Show or not StaticPopupDialogs then run(); return end
+  local mails = 1
+  if EGM.Mail and EGM.Mail.plan then mails = table.getn(EGM.Mail.plan(e.oid, qty)); if mails < 1 then mails = 1 end end
+  pending = run
+  StaticPopupDialogs["EGM_CONFIRM_DELIVER"] = {
+    text = "%s", button1 = "Send", button2 = "Cancel",
+    OnAccept = function() local fn = pending; pending = nil; if fn then fn() end end,
+    OnCancel = function() pending = nil end,
+    timeout = 0, whileDead = 1, hideOnEscape = 1,
+  }
+  StaticPopup_Show("EGM_CONFIRM_DELIVER", B.deliverText(e.name, e.buyer, e.price, qty, mails))
+end
+
+EGM.UI.confirmSend, EGM.UI.deliverText = B.confirmSend, B.deliverText
+
 local function buildTopSearchArea(parent)
   -- Item Name (like BrowseName at 80,-41)
   local itemLbl = parent:CreateFontString("EGMFrameBrowseItemLabel", "OVERLAY", "GameFontHighlightSmall")
@@ -1391,10 +1430,7 @@ local function buildBottomBar(parent)
     if e.buyer == playerName() then return end
     if not isMailboxOpen() then return end
     if B.deliverQty < 1 or B.deliverQty > e.deliverable then return end
-    if EGM.Mail and type(EGM.Mail.deliver) == "function" then
-      EGM.Mail.deliver(e.oid, B.deliverQty)
-    end
-    refreshBrowseTab()
+    B.confirmSend(e, B.deliverQty, false)
   end)
   B.bottom.deliverBtn = deliverBtn
 
@@ -1405,8 +1441,11 @@ local function buildBottomBar(parent)
   retryBtn:SetText("Retry")
   retryBtn:SetScript("OnClick", function()
     if B.selectedOid and EGM.Mail and type(EGM.Mail.retry) == "function" then
-      EGM.Mail.retry(B.selectedOid)
-      refreshBrowseTab()
+      local e = findEntryByOid(B.selectedOid)
+      local qty = 0
+      local dr = EGM.Mail.draft and EGM.Mail.draft(B.selectedOid)
+      if type(dr) == "table" then for i = 1, table.getn(dr) do qty = qty + (dr[i].qty or 0) end end
+      B.confirmSend(e, qty, true)
     end
   end)
   retryBtn:Hide()
@@ -1467,6 +1506,8 @@ local function buildBottomBar(parent)
     B.deliverQty = math.floor(n)
     refreshBottomBar()
   end)
+  -- clicking into the field selects the number, so typing "3" replaces the prefilled maximum instead of making "63"
+  qtyBox:SetScript("OnEditFocusGained", function() qtyBox:HighlightText() end)
   qtyBox:SetScript("OnEnterPressed", function() qtyBox:ClearFocus() end)
   qtyBox:SetScript("OnEscapePressed", function() qtyBox:ClearFocus() end)
   B.bottom.qtyBox = qtyBox

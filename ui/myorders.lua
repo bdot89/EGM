@@ -35,6 +35,32 @@ local function tooltip(owner, o)
   GameTooltip:Show()
 end
 
+-- Tooltip for a bar button that also works while the button is disabled: 1.12 sends no OnEnter to a disabled
+-- button, so a transparent frame on top takes the mouse only then.
+local function explain(btn, coverName, title, text, whyOff)
+  local function show(owner, off)
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    GameTooltip:SetText(title, 1, 0.82, 0)
+    GameTooltip:AddLine(text, 1, 1, 1, 1)
+    if off then GameTooltip:AddLine(whyOff, 1, 0.3, 0.3, 1) end
+    GameTooltip:Show()
+  end
+  btn:SetScript("OnEnter", function() show(btn, false) end)
+  btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local cover = CreateFrame("Frame", coverName, f)
+  cover:SetAllPoints(btn)
+  cover:SetFrameLevel(btn:GetFrameLevel() + 2)
+  cover:SetScript("OnEnter", function() show(cover, true) end)
+  cover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  cover:EnableMouse(false)
+  return cover
+end
+
+-- the cover takes the mouse only while its button is disabled
+local function syncTip(cover, enabled)
+  if cover then cover:EnableMouse(not enabled) end
+end
+
 local function update()
   if not f then return end
   collect()
@@ -57,8 +83,12 @@ local function update()
   end
   if n == 0 then msg:SetText("You have no orders yet. Use Create Order.") else msg:SetText("") end
   local o = selected and EGM.Orders.get(selected)
-  if o and (o.state == "open" or o.state == "transit") then cancelBtn:Enable() else cancelBtn:Disable() end
-  if T.recvBtn then if o and o.transit > 0 then T.recvBtn:Enable() else T.recvBtn:Disable() end end
+  local canCancel = o and (o.state == "open" or o.state == "transit") and true or false
+  if canCancel then cancelBtn:Enable() else cancelBtn:Disable() end
+  syncTip(T.cancelTip, canCancel)
+  local canRecv = o and o.transit > 0 and true or false
+  if T.recvBtn then if canRecv then T.recvBtn:Enable() else T.recvBtn:Disable() end end
+  syncTip(T.recvTip, canRecv)
 end
 
 function T.build(parent)
@@ -120,19 +150,13 @@ function T.build(parent)
     local ok, err = EGM.Orders.markReceived(selected)
     if not ok then EGM.Util.print(err) end
   end)
-  recvBtn:SetScript("OnEnter", function()
-    GameTooltip:SetOwner(this, "ANCHOR_TOP")
-    GameTooltip:SetText("Confirm that you received and paid the deliveries of this order (only needed when you paid them before EGM could see it).", 1, 1, 1)
-    GameTooltip:Show()
-  end)
-  recvBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   T.recvBtn = recvBtn
-  cancelBtn:SetScript("OnEnter", function()
-    GameTooltip:SetOwner(cancelBtn, "ANCHOR_TOP")
-    GameTooltip:SetText("Cancel what is not delivered yet. Deliveries already on their way stay valid and can still be paid.", 1, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  cancelBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  T.recvTip = explain(recvBtn, "EGMMyOrdersReceivedTip", "Mark Received",
+    "Confirm that you received and paid the deliveries of this order. Only needed when you paid a C.O.D. while EGM could not see it (addon off, other client).",
+    "Select one of your orders with deliveries in transit.")
+  T.cancelTip = explain(cancelBtn, "EGMMyOrdersCancelTip", "Cancel Remaining",
+    "Cancel what is not delivered yet. Deliveries already on their way stay valid and can still be paid.",
+    "Select one of your open or in-transit orders.")
   cancelBtn:SetScript("OnClick", function()
     if not selected then return end
     local ok, err = EGM.Orders.cancel(selected)

@@ -5,7 +5,7 @@ EGM = EGM or {}
 EGM.Options = EGM.Options or {}
 local O = EGM.Options
 
-local W, H = 512, 368
+local W, H = 512, 396
 local BOT = H - 256 -- visible height of the cropped bottom tiles (they start right below the 256 px top tiles)
 local USED = 191 -- rows of a bottom tile that carry window art (AuctionFrame: 447 - 256); the rest of the tile is transparent
 local frame = nil
@@ -21,7 +21,10 @@ local ROWS = {
   { key = "openAtMailbox", label = "Open with the mailbox", default = true },
   { key = "minimap", label = "Show minimap button", default = true },
   { key = "tooltip", label = "Show guild orders in item tooltips", default = true },
+  { key = "confirmDeliver", label = "Confirm before delivering", default = true },
 }
+
+O.rows = ROWS
 
 local function scaleText(v) return string.format("UI scale: %.2f", v) end
 
