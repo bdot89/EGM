@@ -1,6 +1,6 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.7"
+EGM.VERSION = "0.1.8"
 EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 
@@ -145,7 +145,21 @@ end
 -- GetContainerItemInfo with hooks that keep attachments in its own table; the real send slot stays empty
 -- ("Could not attach item", 2026-11-05; same cause as an earlier addon bug). Its originals live in Mail.orig.
 -- Resolved per call: the hooks are installed at PLAYER_LOGIN, after EGM loaded.
+-- The client's own mail/bag functions, captured while EGM loads: other mail addons replace them at PLAYER_LOGIN, some without
+-- keeping the original anywhere (Ludenlord 2026-11-08: the attach click was swallowed, "refused by the client").
+U.NATIVE_NAMES = { "ClickSendMailItemButton", "PickupContainerItem", "GetContainerItemInfo", "SplitContainerItem", "GetSendMailItem" }
+U.native = {}
+function U.captureNative()
+  local g = getfenv(0)
+  for i = 1, table.getn(U.NATIVE_NAMES) do
+    local f = rawget(g, U.NATIVE_NAMES[i])
+    if type(f) == "function" then U.native[U.NATIVE_NAMES[i]] = f end
+  end
+end
+U.captureNative()
+
 function U.real(name)
+  if U.native[name] then return U.native[name] end
   local g = getfenv(0)
   local m = rawget(g, "Mail")
   local o = type(m) == "table" and rawget(m, "orig") or nil

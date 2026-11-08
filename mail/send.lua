@@ -92,7 +92,7 @@ local function stop(err, uncertain, emitFail)
   if uncertain and cur then rest = rest - cur.qty end
   status.err = err
   -- a refused mail keeps its stack in the send slot; take it out so a retry can attach again
-  if err ~= "Unknown" and GetSendMailItem and GetSendMailItem() then
+  if err ~= "Unknown" and EGM.Util.real("GetSendMailItem") and EGM.Util.real("GetSendMailItem")() then
     EGM.Util.real("ClickSendMailItemButton")()
     if ClearCursor then ClearCursor() end
   end
@@ -169,7 +169,7 @@ local function attachAndSend()
   local _, count = EGM.Util.real("GetContainerItemInfo")(b, s)
   if not count or count ~= cur.qty then return false, "Item split failed" end
   if SendMailFrame and not SendMailFrame:IsVisible() and MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
-  if GetSendMailItem and GetSendMailItem() then return false, "Send mail already has an attachment" end
+  if EGM.Util.real("GetSendMailItem") and EGM.Util.real("GetSendMailItem")() then return false, "Send mail already has an attachment" end
   attachErr = nil
   EGM.Util.real("PickupContainerItem")(b, s)
   EGM.Util.real("ClickSendMailItemButton")()
@@ -190,7 +190,7 @@ local function nextMail()
   end
   cur = m
   if m.fbag then
-    SplitContainerItem(m.bag, m.slot, m.qty)
+    EGM.Util.real("SplitContainerItem")(m.bag, m.slot, m.qty)
     EGM.Util.real("PickupContainerItem")(m.fbag, m.fslot)
     phase = "split"; timer = 0
   else
@@ -272,7 +272,7 @@ function M._onUpdate(elapsed)
   elseif phase == "attachfail" then
     if timer >= 0.5 then stop(attachText("refused"), false, true) end
   elseif phase == "attach" then
-    if GetSendMailItem() then sendNow()
+    if EGM.Util.real("GetSendMailItem")() then sendNow()
     elseif timer >= 3 then stop(attachText("unconfirmed"), false, true) end
   elseif phase == "await" then
     if timer >= TIMEOUT then stop("Unknown", true, false) end

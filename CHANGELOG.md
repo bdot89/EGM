@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 - 2026-11-08
+
+- Delivering works next to other mail addons that replace the game's attach function without keeping the original ("Could not attach item (refused by the client)"): ErrorGuildMarket now uses the game's own functions, saved when it loads.
+
 ## 0.1.7 - 2026-11-08
 
 - Renamed to ErrorGuildMarket: addon list, window and options titles, tooltips and chat messages. Commands keep the short form (`/egm`); the folder stays `EGM`, so saved data carries over.
