@@ -151,7 +151,7 @@ local function receive(payload, sender)
         if not warned and (proto > (EGM.PROTO or 1) or newer(ver, EGM.VERSION or "0")) then
             warned = true
             if EGM.Fire then EGM.Fire("UPDATE", ver) end
-            if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("[EGM] A newer version is available: " .. ver) end
+            if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("[ErrorGuildMarket] A newer version is available: " .. ver) end
         end
         if p[1] == "HI" and target == "" and proto == (EGM.PROTO or 1) then hello("HI", sender) end
     elseif p[1] == "WANT" and table.getn(p) == 4 then
@@ -234,14 +234,14 @@ end
 function C.syncTip(s, nowEpoch)
     local t = {"Order data sync"}
     table.insert(t, "You hold " .. s.count .. (s.count == 1 and " entry" or " entries") .. (s.newest > 0 and (", newest " .. ago(nowEpoch - s.newest)) or "") .. ".")
-    if s.state == "synced" then table.insert(t, "Same data as " .. s.peers .. " guildmate(s) online with EGM.")
+    if s.state == "synced" then table.insert(t, "Same data as " .. s.peers .. " guildmate(s) online with ErrorGuildMarket.")
     elseif s.state == "syncing" then table.insert(t, "A guildmate holds newer data" .. (s.missing > 0 and (" (" .. s.missing .. " entries)") or "") .. ": it is coming in now.")
     elseif s.state == "checking" then table.insert(t, "Asking guildmates for their data.")
-    else table.insert(t, "No guildmate with EGM is online right now.") end
+    else table.insert(t, "No guildmate with ErrorGuildMarket is online right now.") end
     if s.lastSync then table.insert(t, "Last full sync: " .. ago(nowEpoch - s.lastSync) .. ".")
     elseif s.count > 0 then table.insert(t, "Last full sync: unknown (recorded only since this update).")
-    else table.insert(t, "No order data yet: it arrives when a guildmate with EGM is online.") end
-    if s.state == "alone" then table.insert(t, "Orders or payments made while you were not synced may be missing until someone with EGM is online.") end
+    else table.insert(t, "No order data yet: it arrives when a guildmate with ErrorGuildMarket is online.") end
+    if s.state == "alone" then table.insert(t, "Orders or payments made while you were not synced may be missing until someone with ErrorGuildMarket is online.") end
     return t
 end
 function C.init()

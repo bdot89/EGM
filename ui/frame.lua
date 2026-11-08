@@ -92,7 +92,7 @@ local function create()
 
   title = frame:CreateFontString("EGMFrameTitle", "ARTWORK", "GameFontNormal")
   title:SetPoint("TOP", frame, "TOP", 0, -18)
-  title:SetText("|cffd94f2bERROR|r Guild Market")
+  title:SetText("|cffd94f2bError|rGuildMarket")
 
   local close = CreateFrame("Button", "EGMFrameCloseButton", frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 3, -8)

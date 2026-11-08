@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 - 2026-11-08
+
+- Renamed to ErrorGuildMarket: addon list, window and options titles, tooltips and chat messages. Commands keep the short form (`/egm`); the folder stays `EGM`, so saved data carries over.
+- The window no longer opens by itself at the mailbox. Option "Open with the mailbox" is off by default and switched off once for existing characters; turn it on in the options to get the old behaviour.
+- Delivering: soulbound copies of an item are skipped (they can never be mailed); when only soulbound copies are left the message says so.
+- "Could not attach item" now carries the game's own reason (for example "You can't mail soulbound items.") instead of the bare text.
+
 ## 0.1.6 - 2026-11-08
 
 - Sync status in the bottom-left box of the window: "In sync", "Syncing: N missing" or "Alone - synced 3h ago". The tooltip shows how many entries you hold, how old the newest one is, when the last full sync with a guildmate was, and warns that orders or payments may be missing while nobody with EGM is online.

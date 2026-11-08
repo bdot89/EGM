@@ -13,11 +13,34 @@ local function idFromLink(link)
   return id and tonumber(id) or nil
 end
 
--- array of {bag, slot, count} for item id (unlocked slots only)
+-- a soulbound stack can never be mailed (ERR_MAIL_BOUND_ITEM). Only equippable items get bound in bags (equipped once, or a
+-- bind-on-pickup copy), so only those are read from a hidden tooltip; trade goods never are.
+local scan
+function B.isBound(bag, slot)
+  local link = GetContainerItemLink(bag, slot)
+  local id = link and idFromLink(link)
+  if not id or not GetItemInfo then return false end
+  local _, _, _, _, _, _, _, equipLoc = GetItemInfo(id)
+  if not equipLoc or equipLoc == "" then return false end
+  if not scan then
+    scan = CreateFrame("GameTooltip", "EGMBindScanTip", nil, "GameTooltipTemplate")
+    scan:SetOwner(WorldFrame, "ANCHOR_NONE")
+  end
+  scan:ClearLines()
+  scan:SetBagItem(bag, slot)
+  for i = 2, 4 do
+    local fs = getglobal("EGMBindScanTipTextLeft" .. i)
+    local t = fs and fs:GetText()
+    if t and (t == ITEM_SOULBOUND or t == "Soulbound") then return true end
+  end
+  return false
+end
+
+-- array of {bag, slot, count} for item id (unlocked, mailable slots only); second value = soulbound stacks skipped
 function B.stacks(item)
-  local out = {}
+  local out, bound = {}, 0
   item = tonumber(item)
-  if not item then return out end
+  if not item then return out, 0 end
   for bag = 0, 4 do
     local n = GetContainerNumSlots(bag) or 0
     for slot = 1, n do
@@ -25,12 +48,13 @@ function B.stacks(item)
       if link and idFromLink(link) == item then
         local _, count, locked = EGM.Util.real("GetContainerItemInfo")(bag, slot)
         if count and not locked then
-          table.insert(out, { bag = bag, slot = slot, count = count })
+          if B.isBound(bag, slot) then bound = bound + 1
+          else table.insert(out, { bag = bag, slot = slot, count = count }) end
         end
       end
     end
   end
-  return out
+  return out, bound
 end
 
 function B.count(item)

@@ -229,7 +229,7 @@ if CreateFrame then
       local ok, err = pcall(EGM.Mail._onInboxUpdate)
       if not ok then
         char().lastError = { at = time(), where = "inbox", err = tostring(err) }
-        if not errShown and DEFAULT_CHAT_FRAME then errShown = true; DEFAULT_CHAT_FRAME:AddMessage("|cffff2020EGM inbox error:|r " .. tostring(err)) end
+        if not errShown and DEFAULT_CHAT_FRAME then errShown = true; DEFAULT_CHAT_FRAME:AddMessage("|cffff2020ErrorGuildMarket inbox error:|r " .. tostring(err)) end
       end
       pcall(trace, not ok and err or nil)
     end

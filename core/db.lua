@@ -3,12 +3,12 @@ EGM = EGM or {}
 local DB = {}
 EGM.DB = DB
 
-local CHAR_DEFAULTS = { whisper = true, autopay = false, openAtMailbox = true, minimap = true, tooltip = true, confirmDeliver = true }
+local CHAR_DEFAULTS = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, tooltip = true, confirmDeliver = true }
 DB.defaults = CHAR_DEFAULTS
 
 -- usable before VARIABLES_LOADED (tests, early calls); init() swaps in the saved tables
 DB.realm = { events = {}, items = {}, guilds = {} }
-DB.char = { whisper = true, autopay = false, openAtMailbox = true, minimap = true, last = {}, drafts = {} }
+DB.char = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, last = {}, drafts = {} }
 
 -- The journal is per realm AND guild: EGM_DB is account-wide, so chars of one account in different guilds (or
 -- without one) must not share orders (2026-11-06: a guildless alt showed up in a guilded char's browse).
@@ -66,6 +66,9 @@ function DB.init()
 
   EGM_CharDB = EGM_CharDB or {}
   local c = EGM_CharDB
+  -- 0.1.7: the window no longer opens by itself at the mailbox. Chars saved by an older version hold the old default
+  -- (on); switch it off once, after that the player's choice in the options stays.
+  if not c.rev or c.rev < 1 then c.openAtMailbox = false; c.rev = 1 end
   for k, v in pairs(CHAR_DEFAULTS) do if c[k] == nil then c[k] = v end end
   c.last = c.last or {}
   c.drafts = c.drafts or {}

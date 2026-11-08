@@ -1,8 +1,8 @@
 ## Interface: 11200
-## Title: EGM - ERROR Guild Market
+## Title: ErrorGuildMarket
 ## Notes: Guild buy orders with C.O.D. delivery
 ## Author: ShempError
-## Version: 0.1.6
+## Version: 0.1.7
 ## SavedVariables: EGM_DB
 ## SavedVariablesPerCharacter: EGM_CharDB
 data\items.lua

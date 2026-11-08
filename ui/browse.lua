@@ -1,4 +1,4 @@
--- ui/browse.lua - Browse Tab (Tab 1) for ERROR Guild Market
+-- ui/browse.lua - Browse Tab (Tab 1) for ErrorGuildMarket
 -- Lua 5.0 / WoW 1.12.1
 -- Laid out directly in 832x447 Blizzard AuctionFrame "Browse" coordinates.
 

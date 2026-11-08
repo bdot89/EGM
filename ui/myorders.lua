@@ -152,7 +152,7 @@ function T.build(parent)
   end)
   T.recvBtn = recvBtn
   T.recvTip = explain(recvBtn, "EGMMyOrdersReceivedTip", "Mark Received",
-    "Confirm that you received and paid the deliveries of this order. Only needed when you paid a C.O.D. while EGM could not see it (addon off, other client).",
+    "Confirm that you received and paid the deliveries of this order. Only needed when you paid a C.O.D. while ErrorGuildMarket could not see it (addon off, other client).",
     "Select one of your orders with deliveries in transit.")
   T.cancelTip = explain(cancelBtn, "EGMMyOrdersCancelTip", "Cancel Remaining",
     "Cancel what is not delivered yet. Deliveries already on their way stay valid and can still be paid.",

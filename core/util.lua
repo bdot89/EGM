@@ -1,7 +1,7 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.6"
-EGM.NO_GUILD = "Join a guild to use EGM"
+EGM.VERSION = "0.1.7"
+EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 
 local U = {}
@@ -18,7 +18,7 @@ function EGM.Fire(name, a1, a2, a3)
   if not list then return end
   for i = 1, table.getn(list) do
     local ok, err = pcall(list[i], a1, a2, a3)
-    if not ok and EGM.debug and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("EGM error in " .. name .. ": " .. tostring(err)) end
+    if not ok and EGM.debug and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("ErrorGuildMarket error in " .. name .. ": " .. tostring(err)) end
   end
 end
 
@@ -128,7 +128,7 @@ function U.itemInfo(id)
 end
 
 function U.print(msg)
-  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffd94f2bEGM|r " .. tostring(msg)) end
+  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffd94f2bErrorGuildMarket|r " .. tostring(msg)) end
 end
 
 -- "18h", "45m", "expired"

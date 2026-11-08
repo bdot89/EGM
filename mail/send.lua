@@ -113,7 +113,7 @@ local function prepare()
   local want = q.remaining
   local size = stackSize(o)
   if want > size then want = size end
-  local stacks = EGM.Bags.stacks(o.item)
+  local stacks, bound = EGM.Bags.stacks(o.item)
   local exact, bigger, biggest
   for i = 1, table.getn(stacks) do
     local s = stacks[i]
@@ -137,6 +137,8 @@ local function prepare()
     -- no stack as large as wanted: send the largest one as is
     m.qty = biggest.count
     m.bag, m.slot = biggest.bag, biggest.slot
+  elseif (bound or 0) > 0 then
+    return nil, "Only soulbound copies in bags (they cannot be mailed)"
   else
     return nil, "Item not in bags"
   end
@@ -150,7 +152,15 @@ local function sendNow()
   SetSendMailCOD(cur.cod)
   local subject = "EGM " .. q.oid .. "/" .. cur.sid .. " " .. cur.qty .. "x " .. cur.name
   phase = "await"; timer = 0
-  SendMail(q.buyer, subject, "EGM C.O.D. delivery")
+  SendMail(q.buyer, subject, "ErrorGuildMarket C.O.D. delivery")
+end
+
+-- the client's own reason when it refuses the attachment (ERR_MAIL_BOUND_ITEM, ERR_MAIL_QUEST_ITEM, ...), caught while attaching
+local attachErr = nil
+-- stage: "refused" = the stack came back on the cursor; "unconfirmed" = no attachment reported within 3 s (another mail addon?)
+local function attachText(stage)
+  if attachErr then return "Could not attach item: " .. attachErr end
+  return "Could not attach item (" .. (stage == "refused" and "refused by the client" or "not confirmed by the client") .. ")"
 end
 
 local function attachAndSend()
@@ -160,9 +170,11 @@ local function attachAndSend()
   if not count or count ~= cur.qty then return false, "Item split failed" end
   if SendMailFrame and not SendMailFrame:IsVisible() and MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
   if GetSendMailItem and GetSendMailItem() then return false, "Send mail already has an attachment" end
+  attachErr = nil
   EGM.Util.real("PickupContainerItem")(b, s)
   EGM.Util.real("ClickSendMailItemButton")()
-  if CursorHasItem and CursorHasItem() then ClearCursor(); return false, "Could not attach item" end
+  -- refused: the stack goes back; its UI_ERROR_MESSAGE arrives after this script, so the stop waits a moment for the reason
+  if CursorHasItem and CursorHasItem() then ClearCursor(); phase = "attachfail"; timer = 0; return true end
   if not GetSendMailItem then sendNow(); return true end
   phase = "attach"; timer = 0
   return true
@@ -224,7 +236,11 @@ function M.deliver(oid, qty)
   if o.buyer == player() then return nil, "Cannot deliver to your own order" end
   if o.state ~= "open" then return nil, "Order is " .. tostring(o.state) end
   if qty > o.open then return nil, "Only " .. o.open .. " still open" end
-  if EGM.Bags.count(o.item) < qty then return nil, "Not enough in bags" end
+  if EGM.Bags.count(o.item) < qty then
+    local _, bound = EGM.Bags.stacks(o.item)
+    if (bound or 0) > 0 then return nil, "Not enough in bags (soulbound copies cannot be mailed)" end
+    return nil, "Not enough in bags"
+  end
   q = { oid = oid, buyer = o.buyer, name = o.name, remaining = qty, sentQty = 0, sentCod = 0, sentMails = 0 }
   status = { oid = oid, sent = 0, total = table.getn(M.plan(oid, qty)), err = nil }
   local c = char()
@@ -253,9 +269,11 @@ function M._onUpdate(elapsed)
         stop(e, false, true)
       end
     end
+  elseif phase == "attachfail" then
+    if timer >= 0.5 then stop(attachText("refused"), false, true) end
   elseif phase == "attach" then
     if GetSendMailItem() then sendNow()
-    elseif timer >= 3 then stop("Could not attach item", false, true) end
+    elseif timer >= 3 then stop(attachText("unconfirmed"), false, true) end
   elseif phase == "await" then
     if timer >= TIMEOUT then stop("Unknown", true, false) end
   end
@@ -278,6 +296,7 @@ function M._onEvent(ev, a1)
   elseif ev == "MAIL_FAILED" then
     failure("Mail failed")
   elseif ev == "UI_ERROR_MESSAGE" then
+    if phase == "split" or phase == "attach" or phase == "attachfail" then attachErr = a1 return end
     failure(a1)
   elseif ev == "CHAT_MSG_SYSTEM" then
     local low = string.lower(a1 or "")

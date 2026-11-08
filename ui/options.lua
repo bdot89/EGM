@@ -18,7 +18,7 @@ local function char() return (EGM.DB and EGM.DB.char) or {} end
 local ROWS = {
   { key = "whisper", label = "Whisper buyer after delivery", default = true },
   { key = "autopay", label = "Auto-pay verified C.O.D. (off by default)", default = false },
-  { key = "openAtMailbox", label = "Open with the mailbox", default = true },
+  { key = "openAtMailbox", label = "Open with the mailbox", default = false },
   { key = "minimap", label = "Show minimap button", default = true },
   { key = "tooltip", label = "Show guild orders in item tooltips", default = true },
   { key = "confirmDeliver", label = "Confirm before delivering", default = true },
@@ -80,7 +80,7 @@ local function build()
 
   local title = f:CreateFontString("EGMOptionsTitle", "ARTWORK", "GameFontNormal")
   title:SetPoint("TOP", f, "TOP", 0, -18)
-  title:SetText("|cffd94f2bERROR|r Guild Market - Options")
+  title:SetText("|cffd94f2bError|rGuildMarket - Options")
 
   local close = CreateFrame("Button", "EGMOptionsClose", f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 3, -8)
@@ -131,7 +131,7 @@ local function build()
   ver:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 32, 14) -- left padding like the AH input box
   if ver.SetJustifyH then ver:SetJustifyH("LEFT") end
   if ver.SetJustifyV then ver:SetJustifyV("MIDDLE") end
-  ver:SetText("EGM " .. tostring(EGM.VERSION or "?"))
+  ver:SetText("ErrorGuildMarket " .. tostring(EGM.VERSION or "?"))
 
   local function tip(btn, title, text)
     btn:SetScript("OnEnter", function()
@@ -151,7 +151,7 @@ local function build()
   reset:SetPoint("RIGHT", done, "LEFT", 0, 0)
   reset:SetText("Reset")
   reset:SetScript("OnClick", function() if EGM.UI and EGM.UI.resetWindow then EGM.UI.resetWindow() end end)
-  tip(reset, "Reset", "Window position and scale back to default: the EGM and options windows return to their default place and the UI scale is set to 1.0.")
+  tip(reset, "Reset", "Window position and scale back to default: the ErrorGuildMarket and options windows return to their default place and the UI scale is set to 1.0.")
   local defs = CreateFrame("Button", "EGMOptionsDefaultsBtn", f, "UIPanelButtonTemplate")
   defs:SetWidth(80); defs:SetHeight(22)
   defs:SetPoint("RIGHT", reset, "LEFT", 0, 0)

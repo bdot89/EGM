@@ -21,7 +21,7 @@ local function init()
   if EGM.Minimap and EGM.Minimap.update then EGM.Minimap.update() end
   if EGM.Comm and EGM.Comm.start then EGM.Comm.start() end
   if DEFAULT_CHAT_FRAME then
-    DEFAULT_CHAT_FRAME:AddMessage("EGM " .. (EGM.VERSION or "0.1.0") .. " loaded - /egm")
+    DEFAULT_CHAT_FRAME:AddMessage("ErrorGuildMarket " .. (EGM.VERSION or "0.1.0") .. " loaded - /egm")
   end
 end
 
@@ -30,7 +30,7 @@ SlashCmdList["EGM"] = function(msg)
   msg = string.lower(msg or "")
   if string.find(msg, "^%s*debug") then
     EGM.debug = not EGM.debug
-    DEFAULT_CHAT_FRAME:AddMessage("EGM debug " .. (EGM.debug and "on" or "off"))
+    DEFAULT_CHAT_FRAME:AddMessage("ErrorGuildMarket debug " .. (EGM.debug and "on" or "off"))
   elseif string.find(msg, "^%s*options") then
     if EGM.Options and EGM.Options.show then EGM.Options.show() end
   elseif EGM.UI and EGM.UI.toggle then
