@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 - 2026-11-08
+
+- Sync status in the bottom-left box of the window: "In sync", "Syncing: N missing" or "Alone - synced 3h ago". The tooltip shows how many entries you hold, how old the newest one is, when the last full sync with a guildmate was, and warns that orders or payments may be missing while nobody with EGM is online.
+- Statistics: the "Volume - All Time" label in the bottom bar is gone (the selected buttons on the left already show it); the box now holds the sync status.
+
 ## 0.1.5 - 2026-11-06
 
 - Create Order: duration 7 days in addition to 24 and 48 hours; time left of 48 hours and more reads in days ("6d 23h").

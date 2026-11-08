@@ -127,6 +127,14 @@ local function newer(a, b)
     end
     return false
 end
+-- Sync state for the window: this client holds everything a same-protocol peer reported -> remember when (saved per guild).
+local function syncMeta() return EGM.DB and EGM.DB.syncMeta and EGM.DB.syncMeta() or nil end
+local function noteInSync(proto, count, newest)
+    if proto ~= (EGM.PROTO or 1) then return end
+    local mine, mineNewest = summary()
+    local m = syncMeta()
+    if m and count <= mine and newest <= mineNewest then m.lastSync = time() end
+end
 local function receive(payload, sender)
     if string.sub(payload, 1, 3) == "EV~" then
         local ev = C.deserialize(string.sub(payload, 4))
@@ -139,6 +147,7 @@ local function receive(payload, sender)
         local proto, ver, count, newest, target = tonumber(p[2]), unescape(p[3]), tonumber(p[4]), tonumber(p[5]), unescape(p[6])
         if not finite(proto) or not ver or not finite(count) or count < 0 or not finite(newest) or not target then return end
         peers[sender] = {proto = proto, count = count, newest = newest, at = GetTime()}
+        noteInSync(proto, count, newest)
         if not warned and (proto > (EGM.PROTO or 1) or newer(ver, EGM.VERSION or "0")) then
             warned = true
             if EGM.Fire then EGM.Fire("UPDATE", ver) end
@@ -186,6 +195,54 @@ function C.receive(prefix, message, channel, sender)
         local payload = table.concat(a.parts, "")
         if string.sub(payload, 1, 3) ~= "CH~" then receive(payload, sender) end
     end
+end
+-- state: "checking" (login hello / election still open), "syncing" (a peer holds more), "synced", "alone" (no peer online)
+function C.syncStatus()
+    local now = GetTime()
+    local count, newest = summary()
+    local online, missing, newer = 0, 0, false
+    local name, p
+    for name, p in pairs(peers) do
+        if p.proto == (EGM.PROTO or 1) and now - p.at <= 180 then
+            online = online + 1
+            if p.count - count > missing then missing = p.count - count end
+            if p.newest > newest then newer = true end
+        end
+    end
+    local m = syncMeta()
+    local state = "alone"
+    if missing > 0 or newer then state = "syncing"
+    elseif online > 0 then state = "synced"
+    elseif not started or loginAt or electionAt then state = "checking" end
+    return {state = state, peers = online, missing = missing, count = count, newest = newest, lastSync = m and m.lastSync}
+end
+local function ago(s)
+    if s < 90 then return "just now" end
+    if s < 5400 then return math.floor(s / 60 + 0.5) .. "m ago" end
+    if s < 172800 then return math.floor(s / 3600 + 0.5) .. "h ago" end
+    return math.floor(s / 86400 + 0.5) .. "d ago"
+end
+-- one short line for the bottom-left box (fits about 150 px)
+function C.syncLine(s, nowEpoch)
+    if s.state == "checking" then return "|cffbbbbbbChecking guild...|r" end
+    if s.state == "syncing" then return "|cffffd100Syncing" .. (s.missing > 0 and (": " .. s.missing .. " missing") or "...") .. "|r" end
+    if s.state == "synced" then return "|cff40ff40In sync|r (" .. s.peers .. (s.peers == 1 and " peer)" or " peers)") end
+    if not s.lastSync then return "|cffff8040Alone|r - " .. (s.count > 0 and "last sync unknown" or "no data yet") end
+    return "|cffff8040Alone|r - synced " .. ago(nowEpoch - s.lastSync)
+end
+-- tooltip lines
+function C.syncTip(s, nowEpoch)
+    local t = {"Order data sync"}
+    table.insert(t, "You hold " .. s.count .. (s.count == 1 and " entry" or " entries") .. (s.newest > 0 and (", newest " .. ago(nowEpoch - s.newest)) or "") .. ".")
+    if s.state == "synced" then table.insert(t, "Same data as " .. s.peers .. " guildmate(s) online with EGM.")
+    elseif s.state == "syncing" then table.insert(t, "A guildmate holds newer data" .. (s.missing > 0 and (" (" .. s.missing .. " entries)") or "") .. ": it is coming in now.")
+    elseif s.state == "checking" then table.insert(t, "Asking guildmates for their data.")
+    else table.insert(t, "No guildmate with EGM is online right now.") end
+    if s.lastSync then table.insert(t, "Last full sync: " .. ago(nowEpoch - s.lastSync) .. ".")
+    elseif s.count > 0 then table.insert(t, "Last full sync: unknown (recorded only since this update).")
+    else table.insert(t, "No order data yet: it arrives when a guildmate with EGM is online.") end
+    if s.state == "alone" then table.insert(t, "Orders or payments made while you were not synced may be missing until someone with EGM is online.") end
+    return t
 end
 function C.init()
     if started then return end

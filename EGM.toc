@@ -2,7 +2,7 @@
 ## Title: EGM - ERROR Guild Market
 ## Notes: Guild buy orders with C.O.D. delivery
 ## Author: ShempError
-## Version: 0.1.5
+## Version: 0.1.6
 ## SavedVariables: EGM_DB
 ## SavedVariablesPerCharacter: EGM_CharDB
 data\items.lua

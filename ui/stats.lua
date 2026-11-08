@@ -1,11 +1,11 @@
 -- EGM tab 4: Statistics on the AH "Browse" art, laid out like a meter: per row a class-colored bar (value relative to
 -- the best), rank (gold/silver/bronze for 1-3), class-colored name, the value and its case count in grey.
 -- Left filter list like the Browse tab (Browse art, same filter buttons): metric entries, a gap, period entries. The
--- selected metric and period are highlighted like the selected Browse filter. Bottom bar: summary in the left art box, Close.
+-- selected metric and period are highlighted like the selected Browse filter. Bottom bar: Close (the left art box shows the sync status).
 -- (2026-11-05: hard to read, wanted class colors)
 EGM = EGM or {}
 local T = {}
-local f, cols, metricBtns, periodBtns, summary
+local f, cols, metricBtns, periodBtns
 local metric, days = "volume", nil
 local ROWS, ROW_H, ROW_GAP = 10, 26, 3
 local COL_X, COL_W = { 190, 494 }, 296 -- right of the Browse filter list (x 186), left of the scroll bar area (797)
@@ -45,7 +45,6 @@ local function update()
   if not f then return end
   markSelected(metricBtns, METRICS, metric)
   markSelected(periodBtns, PERIODS, days)
-  if summary then summary:SetText(metricName() .. " - " .. periodLabel()) end
   local me = EGM.Util.player()
   local roles = { "buyers", "sellers" }
   for c = 1, 2 do
@@ -147,10 +146,8 @@ function T.build(parent)
     local b = mk(f, "EGMStatsPeriod" .. i, PERIODS[i][2], prev, 0, gap, function() T.setPeriod(d) end)
     prev = b; periodBtns[i] = b
   end
-  -- bottom bar: only Close sits on a button slot; the left art box carries a summary (no control)
-  summary = f:CreateFontString("EGMStatsSummary", "ARTWORK", "GameFontHighlightSmall")
-  summary:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 30, 18)
-  summary:SetWidth(140); summary:SetHeight(14); summary:SetJustifyH("LEFT")
+  -- bottom bar: only Close sits on a button slot; the left art box belongs to the window's sync status (ui/frame.lua). The old
+  -- "Volume - All Time" summary there repeated the selected buttons and overlapped it.
   local close = CreateFrame("Button", "EGMStatsClose", f, "UIPanelButtonTemplate")
   close:SetWidth(80); close:SetHeight(22)
   close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 14)

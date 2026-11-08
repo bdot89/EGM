@@ -110,6 +110,30 @@ local function create()
   end
   PanelTemplates_SetNumTabs(frame, NUM_TABS)
 
+  -- sync state in the empty bottom-left box: how fresh the order data is, last sync, whether something may be missing
+  local sync = CreateFrame("Frame", "EGMFrameSync", frame)
+  sync:SetWidth(150); sync:SetHeight(16)
+  sync:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 22, 19)
+  sync:EnableMouse(true)
+  local stext = sync:CreateFontString("EGMFrameSyncText", "ARTWORK", "GameFontHighlightSmall")
+  stext:SetAllPoints(sync); stext:SetJustifyH("LEFT")
+  local acc = 1
+  sync:SetScript("OnUpdate", function()   -- runs only while the window is open; repaints once per second, not per frame
+    acc = acc + (arg1 or 0)
+    if acc < 1 or not (EGM.Comm and EGM.Comm.syncStatus) then return end
+    acc = 0
+    stext:SetText(EGM.Comm.syncLine(EGM.Comm.syncStatus(), time()))
+  end)
+  sync:SetScript("OnEnter", function()
+    if not (EGM.Comm and EGM.Comm.syncTip) then return end
+    local lines = EGM.Comm.syncTip(EGM.Comm.syncStatus(), time())
+    GameTooltip:SetOwner(this, "ANCHOR_TOPLEFT")
+    GameTooltip:SetText(lines[1], 1, 0.82, 0)
+    for i = 2, table.getn(lines) do GameTooltip:AddLine(lines[i], 1, 1, 1, 1) end
+    GameTooltip:Show()
+  end)
+  sync:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
   tinsert(UISpecialFrames, "EGMFrame")
   restorePos()
   setArt("Browse")

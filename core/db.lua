@@ -26,6 +26,8 @@ end
 function DB.noGuild() return IsInGuild and not IsInGuild() and true or false end
 function DB.hasGuild() return bucketGuild ~= nil end
 function DB.events() return bucket.events end
+-- sync bookkeeping of the current guild bucket (lastSync = epoch of the last full sync with a peer)
+function DB.syncMeta() bucket.sync = bucket.sync or {}; return bucket.sync end
 
 -- select the bucket of the current guild; the first guild char claims the legacy realm-wide journal
 function DB.switch()

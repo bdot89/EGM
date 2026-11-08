@@ -12,7 +12,11 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
-## What's new - 0.1.5 · 2026-11-06
+## What's new - 0.1.6 · 2026-11-08
+
+- **Sync status.** The bottom-left box shows whether your order data is current: in sync with guildmates, still syncing, or alone with the time of the last full sync. Hover it for details and a warning when something may be missing.
+
+Earlier in 0.1.5:
 
 - **7-day orders.** Create Order offers 24 hours, 48 hours and 7 days; time left of two days and more reads in days.
 - **Statistics with a filter list** like Browse: pick Volume, Fulfillment or Payment and All Time, 30 Days or 7 Days on the left.
