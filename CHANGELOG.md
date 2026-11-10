@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9 - 2026-11-10
+
+- mailbox freeze: inbox scan throttled to once per second (MAIL_INBOX_UPDATE storm when reading mails past page 1); diagnosis by a guild member
+- Reject orders and shipments with quantities outside the finite integer range 1..10000, or non-finite/negative prices and C.O.D. amounts, including numeric strings received through guild sync. Log invalid amounts once when debug is enabled.
+- Limit shipment previews to 12 stacks; Browse summarizes further mails with "+N more", preventing oversized quantities from freezing the client.
+
 ## 0.1.8 - 2026-11-08
 
 - Delivering works next to other mail addons that replace the game's attach function without keeping the original ("Could not attach item (refused by the client)"): ErrorGuildMarket now uses the game's own functions, saved when it loads.

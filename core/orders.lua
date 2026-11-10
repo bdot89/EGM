@@ -130,9 +130,11 @@ function B.blocked()
 end
 
 function O.create(item, name, tex, stack, price, qty, hours)
-  item, price, qty, hours = tonumber(item), math.floor(tonumber(price) or 0), math.floor(tonumber(qty) or 0), tonumber(hours)
+  item, hours = tonumber(item), tonumber(hours)
   if not item then return nil, "Choose an item." end
-  if qty < 1 then return nil, "Quantity must be at least 1." end
+  qty, price = EGM.Util.validAmounts(qty, price)
+  if not qty then return nil, "Quantity must be a whole number from 1 to " .. EGM.Util.MAX_QUANTITY .. "; price must be finite and nonnegative." end
+  price = math.floor(price)
   if price < 1 then return nil, "Set a unit price." end
   if hours ~= 24 and hours ~= 48 and hours ~= 168 then return nil, "Duration must be 24 hours, 48 hours or 7 days." end
   if not EGM.DB.hasGuild() then return nil, EGM.NO_GUILD end

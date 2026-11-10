@@ -9,29 +9,38 @@ local orderIds = {}
 local TYPES = { ORDER_CREATED = 1, ORDER_CANCEL = 1, SHIP_SENT = 1, SHIP_FAILED = 1, SHIP_SEEN = 1, SHIP_PAID = 1, SHIP_RETURNED = 1 }
 
 local function events() return EGM.DB.events() end
+local valid
 
 function J.load()
   index, orderIds = {}, {}
   local list = events()
+  local kept = 0
   for i = 1, table.getn(list) do
-    index[list[i].id] = true
-    if list[i].t == "ORDER_CREATED" and type(list[i].d) == "table" then orderIds[list[i].d.oid] = true end
+    local ev = list[i]
+    list[i] = nil
+    if valid(ev) then
+      kept = kept + 1; list[kept] = ev
+      index[ev.id] = true
+      if ev.t == "ORDER_CREATED" then orderIds[ev.d.oid] = true end
+    end
   end
   if EGM.Orders and EGM.Orders.invalidate then EGM.Orders.invalidate() end
 end
 
 -- shape check + who may say what (the origin must be the char the event is about)
-local function valid(ev)
+valid = function(ev)
   if type(ev) ~= "table" or type(ev.id) ~= "string" or not TYPES[ev.t] or type(ev.o) ~= "string" or type(ev.d) ~= "table" then return nil end
   ev.at = tonumber(ev.at)
   if not ev.at then return nil end
   local d = ev.d
   if ev.t == "ORDER_CREATED" then
     d.item = tonumber(d.item); d.price = tonumber(d.price); d.qty = tonumber(d.qty); d.hours = tonumber(d.hours); d.exp = tonumber(d.exp); d.stack = tonumber(d.stack) or 1
-    if not (d.oid and d.buyer == ev.o and d.item and d.price and d.price > 0 and d.qty and d.qty > 0 and d.exp) then return nil end
+    d.qty, d.price = EGM.Util.validAmounts(d.qty, d.price)
+    if not (d.oid and d.buyer == ev.o and d.item and d.qty and d.exp) then return nil end
   elseif ev.t == "SHIP_SENT" then
     d.qty = tonumber(d.qty); d.cod = tonumber(d.cod); d.item = tonumber(d.item)
-    if not (d.sid and d.oid and d.seller == ev.o and d.qty and d.cod) then return nil end
+    d.qty, d.cod = EGM.Util.validAmounts(d.qty, d.cod)
+    if not (d.sid and d.oid and d.seller == ev.o and d.qty) then return nil end
   else
     if not d.oid then return nil end
     if ev.t ~= "ORDER_CANCEL" and not d.sid then return nil end

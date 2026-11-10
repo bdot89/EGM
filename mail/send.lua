@@ -23,7 +23,9 @@ local function short(id) if EGM.Util and EGM.Util.shortId then return EGM.Util.s
 local function stackSize(o)
   local info = EGM.Util and EGM.Util.itemInfo and EGM.Util.itemInfo(o.item)
   local s = (info and info.stack) or o.stack or 1
-  if not s or s < 1 then s = 1 end
+  s = tonumber(s)
+  if not s or s - s ~= 0 or s < 1 then s = 1 end
+  s = math.floor(s)
   return s
 end
 
@@ -35,17 +37,21 @@ function M.status() return status end
 function M.plan(oid, qty)
   local out = {}
   local o = EGM.Orders and EGM.Orders.get and EGM.Orders.get(oid)
-  qty = tonumber(qty)
-  if not o or not qty or qty < 1 then return out end
+  if not o then return out end
+  local price
+  qty, price = EGM.Util.validAmounts(qty, o.price)
+  if not qty then return out end
   local size = stackSize(o)
   local rest = qty
-  while rest > 0 do
+  while rest > 0 and table.getn(out) < EGM.Util.PREVIEW_LIMIT do
     local n = rest
     if n > size then n = size end
-    table.insert(out, { qty = n, cod = n * o.price })
+    local cod = n * price
+    if not EGM.Util.validAmounts(n, cod) then return {} end
+    table.insert(out, { qty = n, cod = cod })
     rest = rest - n
   end
-  return out
+  return out, math.ceil(qty / size)
 end
 
 local function saveDraft(oid, rest)
@@ -60,6 +66,7 @@ function M.draft(oid)
   if not d or not d.qty or d.qty < 1 then return nil end
   local p = M.plan(oid, d.qty)
   if table.getn(p) == 0 then return nil end
+  p.totalQty = d.qty
   return p
 end
 
@@ -231,8 +238,8 @@ function M.deliver(oid, qty)
   if not open then return nil, "Open a mailbox first" end
   local o = EGM.Orders and EGM.Orders.get and EGM.Orders.get(oid)
   if not o then return nil, "Order not found" end
-  qty = tonumber(qty)
-  if not qty or qty < 1 or qty ~= math.floor(qty) then return nil, "Invalid quantity" end
+  qty = EGM.Util.validAmounts(qty, o.price)
+  if not qty then return nil, "Invalid quantity or price" end
   if o.buyer == player() then return nil, "Cannot deliver to your own order" end
   if o.state ~= "open" then return nil, "Order is " .. tostring(o.state) end
   if qty > o.open then return nil, "Only " .. o.open .. " still open" end
@@ -242,7 +249,7 @@ function M.deliver(oid, qty)
     return nil, "Not enough in bags"
   end
   q = { oid = oid, buyer = o.buyer, name = o.name, remaining = qty, sentQty = 0, sentCod = 0, sentMails = 0 }
-  status = { oid = oid, sent = 0, total = table.getn(M.plan(oid, qty)), err = nil }
+  status = { oid = oid, sent = 0, total = math.ceil(qty / stackSize(o)), err = nil }
   local c = char()
   if c.drafts then c.drafts[oid] = nil end
   phase = "gap"; timer = 0

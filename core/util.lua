@@ -1,11 +1,29 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.8"
+EGM.VERSION = "0.1.9"
 EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 
 local U = {}
 EGM.Util = U
+
+U.MAX_QUANTITY = 10000
+U.PREVIEW_LIMIT = 12
+-- Normalize wire strings before checking: tonumber("1e999") can be infinity.
+-- Returns normalized quantity and price/COD, or nil. Debug once per session.
+local notedInvalidAmounts = false
+function U.validAmounts(qty, money)
+  qty, money = tonumber(qty), tonumber(money)
+  if qty and qty == qty and qty >= 1 and qty <= U.MAX_QUANTITY and qty == math.floor(qty)
+      and money and money - money == 0 and money >= 0 then
+    return qty, money
+  end
+  if EGM.debug and not notedInvalidAmounts then
+    notedInvalidAmounts = true
+    U.print("Ignored invalid quantity or price/C.O.D.")
+  end
+  return nil
+end
 
 -- internal callbacks ------------------------------------------------------------------------------
 local callbacks = {}

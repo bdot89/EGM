@@ -7,6 +7,8 @@ local list = {}        -- current EGM entries
 local seenSent = {}    -- sid -> true, SHIP_SEEN emitted
 local pending = {}     -- sid -> {oid, t}
 local pendingN = 0
+local scanHeaders = {} -- first 20 headers already read by build(), for diagnostics
+local scanCount = 0
 
 local function fire(n) if EGM.Fire then EGM.Fire(n) end end
 local function char() return (EGM.DB and EGM.DB.char) or {} end
@@ -48,9 +50,15 @@ end
 
 local function build(noAuto)
   list = {}
+  scanHeaders = {}
+  scanCount = 0
   local n = GetInboxNumItems() or 0
+  scanCount = n
   for i = 1, n do
     local _, _, sender, subject, money, cod, _, hasItem, _, wasReturned = GetInboxHeaderInfo(i)
+    if i <= 20 and cod and cod > 0 then
+      table.insert(scanHeaders, { index = i, sender = sender, subject = subject, cod = cod, hasItem = hasItem })
+    end
     local oid, sid, sq = M.parseSubject(subject)
     if oid then
       local name, _, count = nil, nil, nil
@@ -198,19 +206,17 @@ end
 local errShown = false
 local function trace(err)
   local c = char()
-  local n = GetInboxNumItems() or 0
+  local n = scanCount
   local lines = { "at=" .. tostring(time()) .. " player=" .. tostring(player()) .. " inbox=" .. n .. " egm=" .. table.getn(list) .. " err=" .. tostring(err) }
-  for i = 1, math.min(n, 20) do
-    local ok, a1, a2, sender, subject, money, cod, days, hasItem = pcall(GetInboxHeaderInfo, i)
-    if ok and cod and cod > 0 then
-      table.insert(lines, i .. " from=" .. tostring(sender) .. " cod=" .. tostring(cod) .. " item=" .. tostring(hasItem) .. " subj=" .. tostring(subject))
-    end
+  for i = 1, table.getn(scanHeaders) do
+    local h = scanHeaders[i]
+    table.insert(lines, h.index .. " from=" .. tostring(h.sender) .. " cod=" .. tostring(h.cod) .. " item=" .. tostring(h.hasItem) .. " subj=" .. tostring(h.subject))
   end
   for i = 1, table.getn(list) do
     local e = list[i]
     table.insert(lines, "egm " .. tostring(e.oid) .. "/" .. tostring(e.sid) .. " " .. tostring(e.status) .. " " .. tostring(e.why))
   end
-  -- keep the last 30 scans (a C.O.D. that is visible for one scan only must still show up)
+  -- keep the last 30 diagnostic scans (errors, or scans with debug enabled)
   c.inboxLog = c.inboxLog or {}
   table.insert(c.inboxLog, table.concat(lines, " || "))
   while table.getn(c.inboxLog) > 30 do table.remove(c.inboxLog, 1) end
@@ -219,19 +225,34 @@ local function trace(err)
 end
 
 if CreateFrame then
+  local dirty = false
+  local lastScan = 0
+  local function scan()
+    -- Clear before reading: header reads can themselves queue more inbox events.
+    dirty = false
+    lastScan = GetTime()
+    local ok, err = pcall(EGM.Mail._onInboxUpdate)
+    if not ok then
+      char().lastError = { at = time(), where = "inbox", err = tostring(err) }
+      if not errShown and DEFAULT_CHAT_FRAME then errShown = true; DEFAULT_CHAT_FRAME:AddMessage("|cffff2020ErrorGuildMarket inbox error:|r " .. tostring(err)) end
+    end
+    if not ok or EGM.debug then pcall(trace, not ok and err or nil) end
+  end
   local f = CreateFrame("Frame", "EGMMailInboxFrame")
+  f:RegisterEvent("MAIL_SHOW")
   f:RegisterEvent("MAIL_INBOX_UPDATE")
   f:RegisterEvent("MAIL_CLOSED")
   f:SetScript("OnEvent", function()
     if event == "MAIL_CLOSED" then
+      dirty = false
       list = {}; fire("INBOX")
+    elseif event == "MAIL_SHOW" then
+      scan()
     else
-      local ok, err = pcall(EGM.Mail._onInboxUpdate)
-      if not ok then
-        char().lastError = { at = time(), where = "inbox", err = tostring(err) }
-        if not errShown and DEFAULT_CHAT_FRAME then errShown = true; DEFAULT_CHAT_FRAME:AddMessage("|cffff2020ErrorGuildMarket inbox error:|r " .. tostring(err)) end
-      end
-      pcall(trace, not ok and err or nil)
+      dirty = true
     end
+  end)
+  f:SetScript("OnUpdate", function()
+    if dirty and GetTime() - lastScan >= 1.0 then scan() end
   end)
 end

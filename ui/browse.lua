@@ -298,38 +298,56 @@ local function hideTooltip()
 end
 
 local function buildPlanLines(order, qty)
-  if not order or not qty or qty < 1 then
+  if not order then return {} end
+  local amount, price = EGM.Util.validAmounts(qty, order.price)
+  qty = tonumber(qty)
+  local name, _, stack = getOrderItemMeta(order)
+  if not stack or stack - stack ~= 0 or stack < 1 then stack = 1 end
+  stack = math.floor(stack)
+  if not amount then
+    -- A stale oversized order can still be summarized without enumerating its stacks.
+    if qty and qty > EGM.Util.MAX_QUANTITY and qty - qty == 0 and qty == math.floor(qty)
+        and EGM.Util.validAmounts(1, order.price) then
+      return { "+" .. string.format("%.0f", math.ceil(qty / stack)) .. " more" }
+    end
     return {}
   end
-  local name, _, stack = getOrderItemMeta(order)
-  local plan = nil
+  qty = amount
+  local plan, totalMails
   if EGM.Mail and type(EGM.Mail.plan) == "function" then
-    plan = EGM.Mail.plan(order.oid, qty)
+    plan, totalMails = EGM.Mail.plan(order.oid, qty)
   end
   local lines = {}
+  local rem = qty
+  local limit = EGM.Util.PREVIEW_LIMIT
   if type(plan) == "table" and table.getn(plan) > 0 then
-    local n = table.getn(plan)
+    local n = math.min(table.getn(plan), limit)
     local i
     for i = 1, n do
       local p = plan[i]
       if type(p) == "table" then
-        local pq = numOr(p.qty, 0)
-        local pcod = numOr(p.cod, pq * numOr(order.price, 0))
+        local pq, pcod = EGM.Util.validAmounts(p.qty, p.cod or (numOr(p.qty, 0) * price))
+        if not pq then return {} end
         table.insert(lines, string.format("%d x %s - C.O.D. %s", pq, name, formatMoneyPlain(pcod)))
+        rem = rem - pq
       end
     end
   else
-    local rem = qty
-    local unitPrice = numOr(order.price, 0)
-    while rem > 0 do
+    while rem > 0 and table.getn(lines) < limit do
       local sq = rem
       if sq > stack then
         sq = stack
       end
-      local cod = sq * unitPrice
+      local cod = sq * price
+      if not EGM.Util.validAmounts(sq, cod) then return {} end
       table.insert(lines, string.format("%d x %s - C.O.D. %s", sq, name, formatMoneyPlain(cod)))
       rem = rem - sq
     end
+  end
+  if rem > 0 then
+    local more = math.ceil(rem / stack)
+    if totalMails and EGM.Util.validAmounts(1, totalMails) then more = totalMails - table.getn(lines) end
+    if more > 0 then table.insert(lines, "+" .. string.format("%.0f", more) .. " more") end
   end
   return lines
 end
@@ -1112,7 +1130,11 @@ function B.confirmSend(e, qty, isRetry)
   local c = EGM.DB and EGM.DB.char
   if (c and c.confirmDeliver == false) or not StaticPopup_Show or not StaticPopupDialogs then run(); return end
   local mails = 1
-  if EGM.Mail and EGM.Mail.plan then mails = table.getn(EGM.Mail.plan(e.oid, qty)); if mails < 1 then mails = 1 end end
+  if EGM.Mail and EGM.Mail.plan then
+    local plan, total = EGM.Mail.plan(e.oid, qty)
+    mails = total or table.getn(plan)
+    if mails < 1 then mails = 1 end
+  end
   pending = run
   StaticPopupDialogs["EGM_CONFIRM_DELIVER"] = {
     text = "%s", button1 = "Send", button2 = "Cancel",
@@ -1444,7 +1466,10 @@ local function buildBottomBar(parent)
       local e = findEntryByOid(B.selectedOid)
       local qty = 0
       local dr = EGM.Mail.draft and EGM.Mail.draft(B.selectedOid)
-      if type(dr) == "table" then for i = 1, table.getn(dr) do qty = qty + (dr[i].qty or 0) end end
+      if type(dr) == "table" then
+        if dr.totalQty then qty = dr.totalQty
+        else for i = 1, table.getn(dr) do qty = qty + (dr[i].qty or 0) end end
+      end
       B.confirmSend(e, qty, true)
     end
   end)
