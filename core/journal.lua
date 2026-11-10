@@ -24,6 +24,7 @@ function J.load()
       if ev.t == "ORDER_CREATED" then orderIds[ev.d.oid] = true end
     end
   end
+  table.setn(list, kept) -- Lua 5.0: without it getn keeps the old length and later inserts leave holes
   if EGM.Orders and EGM.Orders.invalidate then EGM.Orders.invalidate() end
 end
 
@@ -31,16 +32,20 @@ end
 valid = function(ev)
   if type(ev) ~= "table" or type(ev.id) ~= "string" or not TYPES[ev.t] or type(ev.o) ~= "string" or type(ev.d) ~= "table" then return nil end
   ev.at = tonumber(ev.at)
-  if not ev.at then return nil end
+  if not EGM.Util.finite(ev.at) then return nil end
   local d = ev.d
+  -- Keep 0.1.8 acceptance, excluding only non-finite numeric fields (also wire strings).
+  local fields = { "item", "price", "qty", "hours", "exp", "stack", "cod", "active" }
+  for i = 1, table.getn(fields) do
+    local n = tonumber(d[fields[i]])
+    if n and not EGM.Util.finite(n) then return nil end
+  end
   if ev.t == "ORDER_CREATED" then
     d.item = tonumber(d.item); d.price = tonumber(d.price); d.qty = tonumber(d.qty); d.hours = tonumber(d.hours); d.exp = tonumber(d.exp); d.stack = tonumber(d.stack) or 1
-    d.qty, d.price = EGM.Util.validAmounts(d.qty, d.price)
-    if not (d.oid and d.buyer == ev.o and d.item and d.qty and d.exp) then return nil end
+    if not (d.oid and d.buyer == ev.o and d.item and d.price and d.price > 0 and d.qty and d.qty > 0 and d.exp) then return nil end
   elseif ev.t == "SHIP_SENT" then
     d.qty = tonumber(d.qty); d.cod = tonumber(d.cod); d.item = tonumber(d.item)
-    d.qty, d.cod = EGM.Util.validAmounts(d.qty, d.cod)
-    if not (d.sid and d.oid and d.seller == ev.o and d.qty) then return nil end
+    if not (d.sid and d.oid and d.seller == ev.o and d.qty and d.cod) then return nil end
   else
     if not d.oid then return nil end
     if ev.t ~= "ORDER_CANCEL" and not d.sid then return nil end

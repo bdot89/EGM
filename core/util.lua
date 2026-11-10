@@ -1,28 +1,32 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.9"
+EGM.VERSION = "0.1.10"
 EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 
 local U = {}
 EGM.Util = U
 
-U.MAX_QUANTITY = 10000
 U.PREVIEW_LIMIT = 12
--- Normalize wire strings before checking: tonumber("1e999") can be infinity.
--- Returns normalized quantity and price/COD, or nil. Debug once per session.
-local notedInvalidAmounts = false
+U.MAX_MONEY = 2147483647
+U.MONEY_LIMIT_ERROR = "Order total exceeds the WoW money limit (2147483647 copper)."
+function U.finite(n)
+  n = tonumber(n)
+  return n and n - n == 0 and n or nil
+end
+-- Local creation/delivery inputs; journal compatibility is checked separately.
 function U.validAmounts(qty, money)
-  qty, money = tonumber(qty), tonumber(money)
-  if qty and qty == qty and qty >= 1 and qty <= U.MAX_QUANTITY and qty == math.floor(qty)
-      and money and money - money == 0 and money >= 0 then
+  qty, money = U.finite(qty), U.finite(money)
+  if qty and qty >= 1 and qty == math.floor(qty) and money and money >= 0 then
     return qty, money
   end
-  if EGM.debug and not notedInvalidAmounts then
-    notedInvalidAmounts = true
-    U.print("Ignored invalid quantity or price/C.O.D.")
-  end
   return nil
+end
+-- Divide before multiplying, so even a finite unit price cannot overflow.
+function U.stackCOD(qty, price)
+  qty, price = U.validAmounts(qty, price)
+  if not qty or price > U.MAX_MONEY / qty then return nil end
+  return qty * price
 end
 
 -- internal callbacks ------------------------------------------------------------------------------

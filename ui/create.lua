@@ -80,7 +80,12 @@ local function update()
     itemName:SetText("|cff9d9d9dSearch or drag an item|r")
     SetItemButtonTexture(itemBtn, nil)
   end
-  totalText:SetText("Total " .. EGM.Util.money(price() * num(qtyBox)))
+  local total = num(qtyBox) * price()
+  if EGM.Util.finite(total) and total <= EGM.Util.MAX_MONEY then
+    totalText:SetText("Total " .. EGM.Util.money(total))
+  else
+    totalText:SetText("Total exceeds money limit")
+  end
   local avail = EGM.Budget and EGM.Budget.available() or 0
   budgetText:SetText("Budget: " .. EGM.Util.money(math.max(0, avail)))
   local why = EGM.Budget and EGM.Budget.blocked()
@@ -255,6 +260,9 @@ function T.build(parent)
   createBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 39)
   createBtn:SetText("Create Order")
   createBtn:SetScript("OnClick", function()
+    if not EGM.Util.stackCOD(num(qtyBox), price()) then
+      errText:SetText("|cffff2020" .. EGM.Util.MONEY_LIMIT_ERROR .. "|r"); return
+    end
     local oid, err = EGM.Orders.create(cur.item, cur.name, cur.tex, cur.stack, price(), num(qtyBox), hours)
     if not oid then errText:SetText("|cffff2020" .. tostring(err) .. "|r"); return end
     errText:SetText("|cff20ff20Order #" .. EGM.Util.shortId(oid) .. " created.|r")

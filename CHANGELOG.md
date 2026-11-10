@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10 - 2026-11-10
+
+- Restore 0.1.8 journal acceptance for large and fractional quantities; reject non-finite numeric fields only in addition to the original rules. Large saved orders and their shipments/payments survive loading and replay.
+- Keep the 12-mail preview cap and inbox throttle; previews and tooltips now count all mails correctly.
+- Refuse new orders above the WoW money limit (2147483647 copper), and refuse both planning and delivery when a stack C.O.D. exceeds that limit.
+
 ## 0.1.9 - 2026-11-10
 
 - mailbox freeze: inbox scan throttled to once per second (MAIL_INBOX_UPDATE storm when reading mails past page 1); diagnosis by a guild member

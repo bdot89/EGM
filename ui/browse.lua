@@ -304,18 +304,12 @@ local function buildPlanLines(order, qty)
   local name, _, stack = getOrderItemMeta(order)
   if not stack or stack - stack ~= 0 or stack < 1 then stack = 1 end
   stack = math.floor(stack)
-  if not amount then
-    -- A stale oversized order can still be summarized without enumerating its stacks.
-    if qty and qty > EGM.Util.MAX_QUANTITY and qty - qty == 0 and qty == math.floor(qty)
-        and EGM.Util.validAmounts(1, order.price) then
-      return { "+" .. string.format("%.0f", math.ceil(qty / stack)) .. " more" }
-    end
-    return {}
-  end
+  if not amount then return {} end
   qty = amount
-  local plan, totalMails
+  local plan, totalMails, planError
   if EGM.Mail and type(EGM.Mail.plan) == "function" then
-    plan, totalMails = EGM.Mail.plan(order.oid, qty)
+    plan, totalMails, planError = EGM.Mail.plan(order.oid, qty)
+    if planError then return {} end
   end
   local lines = {}
   local rem = qty
@@ -338,8 +332,8 @@ local function buildPlanLines(order, qty)
       if sq > stack then
         sq = stack
       end
-      local cod = sq * price
-      if not EGM.Util.validAmounts(sq, cod) then return {} end
+      local cod = EGM.Util.stackCOD(sq, price)
+      if not cod then return {} end
       table.insert(lines, string.format("%d x %s - C.O.D. %s", sq, name, formatMoneyPlain(cod)))
       rem = rem - sq
     end
@@ -347,9 +341,9 @@ local function buildPlanLines(order, qty)
   if rem > 0 then
     local more = math.ceil(rem / stack)
     if totalMails and EGM.Util.validAmounts(1, totalMails) then more = totalMails - table.getn(lines) end
-    if more > 0 then table.insert(lines, "+" .. string.format("%.0f", more) .. " more") end
+    if more > 0 then table.insert(lines, "+" .. string.format("%.0f", more) .. " more mails") end
   end
-  return lines
+  return lines, totalMails or math.ceil(qty / stack)
 end
 
 local function showOrderRowTooltip(row, e)
@@ -374,7 +368,7 @@ local function showOrderRowTooltip(row, e)
     prevQty = B.deliverQty
   end
   if prevQty > 0 then
-    local lines = buildPlanLines(o, prevQty)
+    local lines, totalMails = buildPlanLines(o, prevQty)
     if table.getn(lines) > 0 then
       GameTooltip:AddLine("Shipment Preview (" .. tostring(prevQty) .. "):", 1.0, 0.82, 0.0)
       local maxLines = table.getn(lines)
@@ -383,8 +377,8 @@ local function showOrderRowTooltip(row, e)
       for i = 1, maxLines do
         GameTooltip:AddLine("  " .. lines[i], 0.8, 0.9, 0.8)
       end
-      if table.getn(lines) > 5 then
-        GameTooltip:AddLine(string.format("  ... (+%d more mails)", table.getn(lines) - 5), 0.7, 0.7, 0.7)
+      if totalMails > maxLines then
+        GameTooltip:AddLine(string.format("  ... (+%d more mails)", totalMails - maxLines), 0.7, 0.7, 0.7)
       end
     end
   else
@@ -1119,11 +1113,13 @@ function B.confirmSend(e, qty, isRetry)
   if not e or not qty or qty < 1 then return end
   local function run()
     if EGM.Mail then
+      local ok, err
       if isRetry then
-        if type(EGM.Mail.retry) == "function" then EGM.Mail.retry(e.oid) end
+        if type(EGM.Mail.retry) == "function" then ok, err = EGM.Mail.retry(e.oid) end
       elseif type(EGM.Mail.deliver) == "function" then
-        EGM.Mail.deliver(e.oid, qty)
+        ok, err = EGM.Mail.deliver(e.oid, qty)
       end
+      if not ok and err then EGM.Util.print(err) end
     end
     refreshBrowseTab()
   end
@@ -1131,7 +1127,9 @@ function B.confirmSend(e, qty, isRetry)
   if (c and c.confirmDeliver == false) or not StaticPopup_Show or not StaticPopupDialogs then run(); return end
   local mails = 1
   if EGM.Mail and EGM.Mail.plan then
-    local plan, total = EGM.Mail.plan(e.oid, qty)
+    local plan, total, err = EGM.Mail.plan(e.oid, qty)
+    if err then EGM.Util.print(err); return end
+    if table.getn(plan) == 0 then return end
     mails = total or table.getn(plan)
     if mails < 1 then mails = 1 end
   end

@@ -33,6 +33,8 @@ function M.isOpen() return open end
 function M.busy() return q ~= nil end
 function M.status() return status end
 
+local COD_ERROR = "Cannot deliver: stack C.O.D. exceeds the WoW money limit (2147483647 copper)."
+
 -- preview: array of {qty, cod}, one stack per mail
 function M.plan(oid, qty)
   local out = {}
@@ -42,12 +44,13 @@ function M.plan(oid, qty)
   qty, price = EGM.Util.validAmounts(qty, o.price)
   if not qty then return out end
   local size = stackSize(o)
+  if not EGM.Util.stackCOD(math.min(qty, size), price) then return {}, nil, COD_ERROR end
   local rest = qty
   while rest > 0 and table.getn(out) < EGM.Util.PREVIEW_LIMIT do
     local n = rest
     if n > size then n = size end
-    local cod = n * price
-    if not EGM.Util.validAmounts(n, cod) then return {} end
+    local cod = EGM.Util.stackCOD(n, price)
+    if not cod then return {}, nil, COD_ERROR end
     table.insert(out, { qty = n, cod = cod })
     rest = rest - n
   end
@@ -149,7 +152,8 @@ local function prepare()
   else
     return nil, "Item not in bags"
   end
-  m.cod = m.qty * o.price
+  m.cod = EGM.Util.stackCOD(m.qty, o.price)
+  if not m.cod then return nil, COD_ERROR end
   return m
 end
 
@@ -240,6 +244,9 @@ function M.deliver(oid, qty)
   if not o then return nil, "Order not found" end
   qty = EGM.Util.validAmounts(qty, o.price)
   if not qty then return nil, "Invalid quantity or price" end
+  local plan, total, err = M.plan(oid, qty)
+  if err then return nil, err end
+  if table.getn(plan) == 0 then return nil, "Invalid quantity or price" end
   if o.buyer == player() then return nil, "Cannot deliver to your own order" end
   if o.state ~= "open" then return nil, "Order is " .. tostring(o.state) end
   if qty > o.open then return nil, "Only " .. o.open .. " still open" end
