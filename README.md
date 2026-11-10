@@ -14,7 +14,22 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
-## What's new - 0.1.6 · 2026-11-08
+## What's new - 0.1.9 · 2026-11-10
+
+- **Mailbox freeze fixed.** With some inboxes the game froze as soon as the mailbox opened. ErrorGuildMarket now reads the inbox at most once a second instead of on every inbox update. Thanks to the guild member who tracked it down.
+- **Safer synced orders.** Orders and deliveries with impossible amounts (non-numbers, endless or huge quantities, negative prices) are ignored, and delivery previews show at most 12 mails ("+N more"), so a broken order can never hang your game.
+
+Earlier in 0.1.8:
+
+- **Delivering works next to other mail addons** that replace the game's attach function ("Could not attach item (refused by the client)").
+
+Earlier in 0.1.7:
+
+- **New name: ErrorGuildMarket.** Commands stay `/egm`, the folder stays `EGM`, your saved data carries over.
+- **The window no longer opens by itself at the mailbox.** Turn on "Open with the mailbox" in the options if you want it back.
+- **Soulbound copies are skipped when delivering**, and "Could not attach item" now shows the game's own reason.
+
+Earlier in 0.1.6:
 
 - **Sync status.** The bottom-left box shows whether your order data is current: in sync with guildmates, still syncing, or alone with the time of the last full sync. Hover it for details and a warning when something may be missing.
 
