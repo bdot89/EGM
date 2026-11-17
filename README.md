@@ -14,6 +14,10 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
+## What's new - 0.1.11 · 2026-11-17
+
+New: Create Order shows the Auction House price for the item (needs aux-addon, no scan): today's lowest unit buyout, or the last known price with its age. Click it to use it as your unit price; search results get an "AH Price" column. Suggested by Upsilon.
+
 ## What's new - 0.1.10 · 2026-11-10
 
 Fixed: very large orders were dropped by 0.1.9; versions 0.1.8 and 0.1.10 sync with each other again.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.11 - 2026-11-17
+
+- Create Order shows the Auction House price (optional aux-addon data, no scan needed): lowest unit buyout seen today, else the last known daily minimum with its age. Click it to fill Unit Price; search results get an "AH Price" column; tooltips list source, age and record count.
+
 ## 0.1.10 - 2026-11-10
 
 - Restore 0.1.8 journal acceptance for large and fractional quantities; reject non-finite numeric fields only in addition to the original rules. Large saved orders and their shipments/payments survive loading and replay.

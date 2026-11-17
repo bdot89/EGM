@@ -95,6 +95,48 @@ function U.money(c)
   return out
 end
 
+-- AH price hint (optional aux-addon) ---------------------------------------------------------------------
+-- aux keeps, per item key "id:suffix": today's lowest unit buyout seen (market_value, reset at midnight) and up to 11 daily
+-- minimums (data_points, newest first, time = day end). Read lazily at call time (aux loads after EGM); no scan is started.
+-- Tests replace U.ahAPI. Returns { kind = "today"|"last", price = copper per unit, age = seconds (last only), points = n } or nil.
+function U.ahAPI()
+  local g = getfenv(0)
+  if type(g.aux) ~= "table" or type(g.require) ~= "function" then return nil end
+  local ok, h = pcall(g.require, "aux.core.history")
+  if ok and type(h) == "table" and h.market_value and h.data_points then return h end
+  return nil
+end
+function U.ahLookup(id)
+  id = tonumber(id); if not id then return nil end
+  local ok, res = pcall(function()
+    local h = U.ahAPI(); if not h then return nil end
+    local key = id .. ":0"
+    local pts = h.data_points(key) or {}
+    local n = table.getn(pts)
+    local cur = tonumber(h.market_value(key))
+    if cur and cur > 0 then return { kind = "today", price = cur, points = n } end
+    local p = pts[1]
+    if p and tonumber(p.value) and tonumber(p.value) > 0 then
+      return { kind = "last", price = tonumber(p.value), age = math.max(0, U.now() - (tonumber(p.time) or U.now())), points = n }
+    end
+    return nil
+  end)
+  if ok then return res end
+  return nil
+end
+function U.ahAgeText(s)
+  s = s or 0
+  if s >= 86400 then return math.floor(s / 86400) .. "d" end
+  if s >= 3600 then return math.floor(s / 3600) .. "h" end
+  if s >= 60 then return math.floor(s / 60) .. "m" end
+  return "<1m"
+end
+function U.ahText(r)
+  if not r then return "|cff9d9d9d-|r" end
+  if r.kind == "last" then return U.money(r.price) .. " |cff9d9d9d(" .. U.ahAgeText(r.age) .. ")|r" end
+  return U.money(r.price)
+end
+
 -- time, ids, player ----------------------------------------------------------------------------------
 function U.now() return time() end
 

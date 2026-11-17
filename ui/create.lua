@@ -12,6 +12,28 @@ local QCOLOR = { [0] = "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "
 local cur = { item = nil, name = nil, tex = nil, stack = 1 }
 local hours = 24
 local lastPick = nil
+T.ah = {} -- AH hint widgets/state: btn, fs, cur (on T: build() is at the 32-upvalue limit)
+
+-- AH price tooltip lines (source aux-addon): lowest unit buyout seen today, else the newest daily minimum with its age
+function T.ahTip(tip, id)
+  local r = EGM.Util.ahLookup(id)
+  tip:AddLine(" ")
+  tip:AddLine("Auction House (aux-addon)", 1, 0.82, 0)
+  if not r then
+    tip:AddLine((EGM.Util.ahAPI() and "No price recorded for this item yet." or "aux-addon not loaded: no AH data."), 0.62, 0.62, 0.62)
+    return nil
+  end
+  if r.kind == "today" then
+    tip:AddDoubleLine("Lowest unit buyout today", EGM.Util.moneyPlain(r.price), 1, 1, 1, 1, 1, 1)
+    tip:AddLine("From today's scans; no scan needed.", 0.62, 0.62, 0.62)
+  else
+    tip:AddDoubleLine("Last known unit buyout", EGM.Util.moneyPlain(r.price), 1, 1, 1, 1, 1, 1)
+    tip:AddDoubleLine("Last seen", EGM.Util.ahAgeText(r.age) .. " ago", 1, 1, 1, 1, 1, 1)
+    tip:AddLine("Nothing listed in today's scans.", 0.62, 0.62, 0.62)
+  end
+  tip:AddDoubleLine("Daily records kept", r.points, 1, 1, 1, 1, 1, 1)
+  return r
+end
 
 -- remember the last bag slot picked up: 1.12 has no GetCursorInfo
 local origPickup = PickupContainerItem
@@ -33,7 +55,7 @@ local function refreshList()
   if searching then
     list = results
     heads[1]:SetText("Search Results (" .. table.getn(results) .. (table.getn(results) >= 200 and "+" or "") .. ")")
-    heads[2]:SetText("Stack"); heads[3]:SetText("Your Last Price"); heads[4]:SetText("")
+    heads[2]:SetText("Stack"); heads[3]:SetText("Your Last Price"); heads[4]:SetText("AH Price")
   else
     local me = EGM.Util.player()
     local all = EGM.Orders.list()
@@ -52,7 +74,7 @@ local function refreshList()
       r.open:SetText(e.stack)
       local lp = EGM.Orders.lastFor(e.id)
       r.price:SetText(lp and EGM.Util.money(lp) or "|cff9d9d9d-|r")
-      r.exp:SetText("")
+      r.exp:SetText(EGM.Util.ahText(EGM.Util.ahLookup(e.id)))
       if cur.item == e.id then r:LockHighlight() else r:UnlockHighlight() end
       r:Show()
     elseif e then
@@ -91,6 +113,9 @@ local function update()
   local why = EGM.Budget and EGM.Budget.blocked()
   if why then errText:SetText("|cffff2020" .. why .. "|r") end
   r24:SetChecked(hours == 24); r48:SetChecked(hours == 48); r7d:SetChecked(hours == 168)
+  T.ah.cur = cur.item and EGM.Util.ahLookup(cur.item) or nil
+  T.ah.fs:SetText("|cffffd100AH:|r " .. EGM.Util.ahText(T.ah.cur))
+  if T.ah.cur then T.ah.btn:Enable() else T.ah.btn:Disable() end
   if cur.item and num(qtyBox) > 0 and price() > 0 and not why then createBtn:Enable() else createBtn:Disable() end
   refreshList()
 end
@@ -167,7 +192,7 @@ local function buildList()
     r.name = r:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall"); r.name:SetPoint("LEFT", r, "LEFT", 22, 0); r.name:SetWidth(220); r.name:SetJustifyH("LEFT")
     r.open = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); r.open:SetPoint("LEFT", r, "LEFT", 250, 0)
     r.price = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); r.price:SetPoint("LEFT", r, "LEFT", 328, 0)
-    r.exp = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); r.exp:SetPoint("LEFT", r, "LEFT", 456, 0)
+    r.exp = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); r.exp:SetPoint("LEFT", r, "LEFT", 456, 0); r.exp:SetWidth(84); r.exp:SetJustifyH("LEFT")
     r:SetScript("OnClick", function()
       if this.entry then setItem(this.entry.id, this.entry.name); linkBox:ClearFocus() end
     end)
@@ -177,6 +202,7 @@ local function buildList()
       GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
       if GetItemInfo(id) then GameTooltip:SetHyperlink("item:" .. id .. ":0:0:0")
       else GameTooltip:SetText((this.entry and this.entry.name) or (this.order and this.order.name) or "?", 1, 1, 1) end
+      if this.entry then T.ahTip(GameTooltip, id) end
       GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -234,6 +260,25 @@ function T.build(parent)
   text(f, "GameFontNormalSmall", 124, -170, "|cffc7c7cfs|r")
   cBox = box("EGMCreateCopper", 24, 140, -167, true)
   text(f, "GameFontNormalSmall", 166, -170, "|cffeda55fc|r")
+
+  -- AH hint under the price boxes: lowest AH unit price (or last known, with age); a click copies it into Unit Price
+  local ahBtn = CreateFrame("Button", "EGMCreateAHButton", f)
+  ahBtn:SetWidth(176); ahBtn:SetHeight(14)
+  ahBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -186)
+  T.ah.btn = ahBtn
+  T.ah.fs = ahBtn:CreateFontString("EGMCreateAHText", "ARTWORK", "GameFontHighlightSmall")
+  T.ah.fs:SetPoint("LEFT", ahBtn, "LEFT", 0, 0)
+  ahBtn:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
+  ahBtn:SetScript("OnClick", function() if T.ah.cur then setPrice(T.ah.cur.price); update() end end)
+  ahBtn:SetScript("OnEnter", function()
+    GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+    GameTooltip:SetText("AH price", 1, 1, 1)
+    if cur.item then
+      if T.ahTip(GameTooltip, cur.item) then GameTooltip:AddLine("Click: use as Unit Price.", 0.5, 1, 0.5) end
+    else GameTooltip:AddLine("Pick an item first.", 0.62, 0.62, 0.62) end
+    GameTooltip:Show()
+  end)
+  ahBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   text(f, "GameFontNormalSmall", 28, -203, "Duration")
   -- three rows at 16 px so they stay inside the first box (ends near y -264)
