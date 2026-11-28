@@ -227,8 +227,23 @@ local function sendDone()
   if q.remaining > 0 then phase = "gap"; timer = 0 else finish() end
 end
 
+-- client texts that mean the mail itself was refused; anything else (a macro's "Unknown unit.", full bags, ...) is not about
+-- the mail (guild report 2026-11-27: such an error marked a delivered mail as failed and the order was delivered twice)
+local MAIL_ERRORS = { "ERR_MAIL_TO_SELF", "ERR_MAIL_TARGET_NOT_FOUND", "ERR_MAIL_REACHED_CAP", "ERR_MAIL_DATABASE_ERROR",
+  "ERR_MAIL_WRONG_FACTION", "ERR_NOT_ENOUGH_MONEY", "ERR_PLAYER_WRONG_FACTION" }
+local function aboutMail(text)
+  local low = string.lower(text or "")
+  if string.find(low, "mail", 1, true) or string.find(low, "could not be sent", 1, true) then return true end
+  for i = 1, table.getn(MAIL_ERRORS) do
+    local g = getglobal and getglobal(MAIL_ERRORS[i])
+    if g and g == text then return true end
+  end
+  return false
+end
+
 local function failure(text)
   if not q or phase ~= "await" then return end
+  if not aboutMail(text) then return end
   local low = string.lower(text or "")
   local err = text or "Mail failed"
   if string.find(low, "mailbox") and string.find(low, "full") then err = "Mailbox Full"
@@ -315,10 +330,7 @@ function M._onEvent(ev, a1)
   elseif ev == "CHAT_MSG_SYSTEM" then
     local low = string.lower(a1 or "")
     if string.find(low, "online") or string.find(low, "offline") then return end
-    if string.find(low, "mail") or string.find(low, "cannot") or string.find(low, "can't")
-      or string.find(low, "not enough") or string.find(low, "full") then
-      failure(a1)
-    end
+    failure(a1)
   end
 end
 

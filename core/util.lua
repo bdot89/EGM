@@ -1,6 +1,6 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.10"
+EGM.VERSION = "0.1.12"
 EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 
@@ -189,6 +189,15 @@ function U.itemInfo(id)
   local e = EGM.ItemSearch and EGM.ItemSearch.byId(id)
   if e then return { name = e.name, tex = e.tex, stack = e.stack, quality = e.q } end
   return nil
+end
+
+-- item text in its quality colour (as the game's links); unknown quality leaves the text as it is
+U.QCOLOR = { [0] = "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }
+function U.qualityText(id, text)
+  local info = U.itemInfo(id)
+  local c = info and U.QCOLOR[tonumber(info.quality) or -1]
+  if not c or not text then return text end
+  return c .. text .. "|r"
 end
 
 function U.print(msg)

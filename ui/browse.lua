@@ -878,7 +878,7 @@ local function refreshRows()
         row._incKey = key
 
         row.c1:SetText(truncateText(strOr(d.sender, "?"), 14))
-        row.c2:SetText(truncateText(strOr(d.name, "Item #" .. tostring(d.item or "?")), 26))
+        row.c2:SetText(EGM.Util.qualityText(d.item, truncateText(strOr(d.name, "Item #" .. tostring(d.item or "?")), 26)))
         row.c3:SetText(tostring(numOr(d.qty, 0)))
         row.c4:SetText(formatMoney(numOr(d.cod, 0)))
         row.c5:SetText(d.oid and ("#" .. tostring(d.oid)) or "-")
@@ -949,7 +949,7 @@ local function refreshRows()
       local nameDisp = truncateText(e.name, 22)
       local buyerDisp = truncateText(e.buyer, 12)
 
-      row.c1:SetText(nameDisp)
+      row.c1:SetText(EGM.Util.qualityText(e.item, nameDisp))
       row.c2:SetText(buyerDisp)
 
       if e.own then

@@ -8,7 +8,7 @@ local ROWS, ROW_H = 13, 21
 local heads = {}
 local scroll
 local searchText, results = "", {}
-local QCOLOR = { [0] = "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }
+local QCOLOR = EGM.Util.QCOLOR
 local cur = { item = nil, name = nil, tex = nil, stack = 1 }
 local hours = 24
 local lastPick = nil
@@ -96,7 +96,7 @@ end
 local function update()
   if not f then return end
   if cur.item then
-    itemName:SetText(cur.name or ("Item " .. cur.item))
+    itemName:SetText(EGM.Util.qualityText(cur.item, cur.name or ("Item " .. cur.item)))
     SetItemButtonTexture(itemBtn, cur.tex or "Interface\\Icons\\INV_Misc_QuestionMark")
   else
     itemName:SetText("|cff9d9d9dSearch or drag an item|r")
@@ -126,7 +126,8 @@ local function setItem(id, name)
   cur.item, cur.name, cur.tex, cur.stack = id, (info and info.name) or name, info and info.tex, (info and info.stack) or 1
   errText:SetText("")
   local p, q = EGM.Orders.lastFor(id)
-  if p then setPrice(p); qtyBox:SetText(q) end
+  if p then setPrice(p) end
+  qtyBox:SetText(q or 1) -- the quantity last ordered for this item, else 1
   update()
 end
 

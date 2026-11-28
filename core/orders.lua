@@ -55,14 +55,32 @@ local function build()
         if not s.at then s.at = ev.at; s.seller = d.seller; s.buyer = d.buyer; s.item = d.item; s.qty = d.qty; s.cod = d.cod end
       elseif ev.t == "SHIP_FAILED" then
         s.failed = s.failed or ev.at
+        s.failedBy = s.failedBy or ev.o
       elseif ev.t == "SHIP_SEEN" then
-        if o and ev.o == o.buyer then s.seen = s.seen or ev.at; s.seenFirstHand = s.seenFirstHand or buyerSaid end
+        if o and ev.o == o.buyer then
+          s.seen = s.seen or ev.at; s.seenFirstHand = s.seenFirstHand or buyerSaid
+          -- what actually arrived (since 0.1.12); counts when the seller's SHIP_SENT is missing
+          local q, c = EGM.Util.validAmounts(d.qty, d.cod)
+          if q and q <= 10000 and not s.seenQty then s.seenQty, s.seenCod = q, c end
+        end
       elseif ev.t == "SHIP_PAID" then
         if o and ev.o == o.buyer then s.paid = s.paid or ev.at end
       elseif ev.t == "SHIP_RETURNED" then
         s.returned = s.returned or ev.at
         -- only an active return of a verified mail, said by the buyer himself, counts against him (2026-11-05)
         if buyerSaid and tonumber(d.active) == 1 then s.activeReturn = true end
+      end
+    end
+  end
+  -- a mail marked failed that the buyer saw or paid did arrive (guild report 2026-11-27: an unrelated client error marked
+  -- it failed, the order stayed open and was delivered twice). With the quantity the buyer reported it counts as sent.
+  for sid, s in pairs(ships) do
+    local o = orders[s.oid]
+    if not s.at and o and (s.seen or s.paid) then
+      s.unannounced = true
+      if s.seenQty and s.failedBy then
+        s.at = s.seen or s.paid; s.seller = s.failedBy; s.buyer = o.buyer; s.item = o.item
+        s.qty = s.seenQty; s.cod = s.seenCod
       end
     end
   end
@@ -96,6 +114,8 @@ function O.get(oid) ensure(); return orders[oid] end
 function O.list() ensure(); return list end
 function O.shipments(oid) ensure(); local o = orders[oid]; return o and o.ships or {} end
 function O.shipment(sid) ensure(); local s = ships[sid]; return s and s.at and s or nil end
+-- the buyer's SHIP_SEEN is known for this mail, also when the shipment itself is not (yet) announced
+function O.wasSeen(sid) ensure(); local s = ships[sid]; return s and s.seen and true or false end
 
 function O.lastFor(item)
   local l = EGM.DB.char.last and EGM.DB.char.last[tonumber(item)]
@@ -115,6 +135,19 @@ function B.committed()
 end
 function B.available() return (GetMoney() or 0) - B.committed() end
 
+-- a return is no refusal when, before it, other paid shipments already covered the order, or the buyer had paid a mail of
+-- that order that a seller tried to send and the buyer saw (a delivery marked failed that arrived: the return is its duplicate)
+local function duplicateReturn(s, o)
+  local by, paidBefore = s.returned or 0, 0
+  for sid, x in pairs(ships) do
+    if x ~= s and x.oid == s.oid and x.paid and x.paid <= by then
+      if x.at and x.qty then paidBefore = paidBefore + x.qty
+      elseif x.unannounced and x.seen and x.failedBy then return true end
+    end
+  end
+  return paidBefore >= o.qty
+end
+
 -- nil, or why this char may not create orders now (seen + unpaid, or an active return of a verified mail)
 function B.blocked()
   ensure()
@@ -122,7 +155,7 @@ function B.blocked()
   for sid, s in pairs(ships) do
     local o = orders[s.oid]
     if o and o.buyer == me and s.at then
-      if s.activeReturn then return "You returned a verified C.O.D. delivery (Order #" .. EGM.Util.shortId(o.oid) .. "). New orders are blocked." end
+      if s.activeReturn and not duplicateReturn(s, o) then return "You returned a verified C.O.D. delivery (Order #" .. EGM.Util.shortId(o.oid) .. "). New orders are blocked." end
       if s.seen and not s.paid and not s.returned then return "You have an unpaid C.O.D. delivery (Order #" .. EGM.Util.shortId(o.oid) .. "). Pay it before creating new orders." end
     end
   end

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.12 - 2026-11-28
+
+- Fixed: a buyer who returned a duplicate delivery was blocked from creating orders for good ("You returned a verified C.O.D. delivery"). A return no longer blocks when the buyer had already paid an earlier delivery of the same order, or the order was already filled.
+- Fixed: an unrelated error while a delivery mail was on its way (for example "Unknown unit." from a macro, full bags) marked the mail as failed although it arrived, so the order stayed open and could be delivered twice. Only mail errors stop a delivery now.
+- The buyer's addon reports the quantity and C.O.D. of each delivery it sees; a delivery whose announcement is missing still counts for the order, so nobody delivers it again.
+- Create Order: Quantity starts at 1, or at the quantity you last ordered for that item.
+- Item names show their quality colour in Browse, Incoming C.O.D., My Orders and the chosen item in Create Order.
+- The version shown in chat, in the options and announced to guildmates is right again (0.1.11 still said 0.1.10).
+
 ## 0.1.11 - 2026-11-17
 
 - Create Order shows the Auction House price (optional aux-addon data, no scan needed): lowest unit buyout seen today, else the last known daily minimum with its age. Click it to fill Unit Price; search results get an "AH Price" column; tooltips list source, age and record count.

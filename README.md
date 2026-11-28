@@ -4,7 +4,7 @@ Commands use the short form: `/egm`. The addon folder stays `EGM`, so updates ke
 
 Guild buy orders with C.O.D. delivery for **TurtleWoW / OctoWoW (WoW 1.12.1, Vanilla)**.
 
-A guild member posts what he wants to buy and at which price; other members deliver it by mail as a
+A guild member posts what they want to buy and at which price; other members deliver it by mail as a
 C.O.D. and get paid on pickup. ErrorGuildMarket keeps the orders in sync between guildmates, sends the mails for
 you, and checks every incoming C.O.D. against the order before you pay. Standalone, no dependencies.
 
@@ -14,44 +14,27 @@ you, and checks every incoming C.O.D. against the order before you pay. Standalo
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
-## What's new - 0.1.11 · 2026-11-17
+## What's new in 0.1.12 · 2026-11-28
 
-New: Create Order shows the Auction House price for the item (needs aux-addon, no scan): today's lowest unit buyout, or the last known price with its age. Click it to use it as your unit price; search results get an "AH Price" column. Suggested by Upsilon.
+- **No more wrong order block after a duplicate delivery.** If an order was delivered twice and you sent the second mail back, ErrorGuildMarket blocked your new orders for good ("You returned a verified C.O.D. delivery"). Returning a duplicate, or anything after the order was already covered, no longer counts against you. Characters blocked this way are unblocked by the update itself. Reported by Burutus.
+- **Delivered mails are no longer marked as failed.** An unrelated game error while a delivery was on its way (for example "Unknown unit." from a macro, or full bags) stopped the delivery and marked the mail as failed although it arrived, so the order stayed open and someone else delivered it again. Only real mail errors stop a delivery now, and the buyer's ErrorGuildMarket reports what actually arrived, so such a mail still counts for the order.
+- **Quantity is filled in.** Create Order starts the quantity at 1, or at the quantity you last ordered for that item.
+- **Item names in their quality colour** in Browse, Incoming C.O.D., My Orders and Create Order.
+- The version shown in chat and in the options is right again (0.1.11 still said 0.1.10).
 
-## What's new - 0.1.10 · 2026-11-10
+Earlier in 0.1.11:
 
-Fixed: very large orders were dropped by 0.1.9; versions 0.1.8 and 0.1.10 sync with each other again.
+- **Auction House price on Create Order** (needs aux-addon, no scan): today's lowest unit buyout, or the last known price with its age. Click it to use it as your unit price; search results get an "AH Price" column. Suggested by Upsilon.
 
-Earlier in 0.1.9:
+Older versions in short:
 
-- **Mailbox freeze fixed.** With some inboxes the game froze as soon as the mailbox opened. ErrorGuildMarket now reads the inbox at most once a second instead of on every inbox update. Thanks to the guild member who tracked it down.
-- **Safer synced orders.** Orders and deliveries with impossible amounts (non-numbers, endless or huge quantities, negative prices) are ignored, and delivery previews show at most 12 mails ("+N more"), so a broken order can never hang your game.
-
-Earlier in 0.1.8:
-
-- **Delivering works next to other mail addons** that replace the game's attach function ("Could not attach item (refused by the client)").
-
-Earlier in 0.1.7:
-
-- **New name: ErrorGuildMarket.** Commands stay `/egm`, the folder stays `EGM`, your saved data carries over.
-- **The window no longer opens by itself at the mailbox.** Turn on "Open with the mailbox" in the options if you want it back.
-- **Soulbound copies are skipped when delivering**, and "Could not attach item" now shows the game's own reason.
-
-Earlier in 0.1.6:
-
-- **Sync status.** The bottom-left box shows whether your order data is current: in sync with guildmates, still syncing, or alone with the time of the last full sync. Hover it for details and a warning when something may be missing.
-
-Earlier in 0.1.5:
-
-- **7-day orders.** Create Order offers 24 hours, 48 hours and 7 days; time left of two days and more reads in days.
-- **Statistics with a filter list** like Browse: pick Volume, Fulfillment or Payment and All Time, 30 Days or 7 Days on the left.
-- **Deliver asks first** and says exactly what is sent and charged; can be switched off in the options.
-
-Earlier in 0.1.4:
-
-- **Guild orders in item tooltips.** Hover any item (bags, bank, vendor, mail, auction, trade, chat links) to see its open guild orders: total open, best price and buyer, the top three orders. Can be switched off in the options.
-
-  <img src="screenshots/tooltip.png" alt="Item tooltip with the open guild orders" width="392">
+- **0.1.10** - very large orders are kept again; 0.1.8 and 0.1.10 sync with each other.
+- **0.1.9** - mailbox freeze fixed (thanks to the guild member who tracked it down); impossible amounts from sync are ignored, delivery previews show at most 12 mails.
+- **0.1.8** - delivering works next to other mail addons that replace the game's attach function.
+- **0.1.7** - new name ErrorGuildMarket (`/egm` and the folder `EGM` stay); the window no longer opens by itself at the mailbox; soulbound copies are skipped.
+- **0.1.6** - sync status in the bottom-left box.
+- **0.1.5** - 7-day orders, Statistics filter list, Deliver asks first.
+- **0.1.4** - open guild orders in item tooltips.
 
 **Version history** - details in [CHANGELOG.md](CHANGELOG.md).
 
@@ -82,20 +65,25 @@ Earlier in 0.1.4:
 
 ## Features
 
-- **Browse** - open guild orders, filtered by item and buyer, with how much of each you can deliver from your bags. Deliver sends the mails as C.O.D. for you, one stack per mail.
-- **Create Order** - search every tradeable item by name, set unit price, quantity and 24h/48h duration. A budget line shows what your open orders may still cost.
+- **Browse** - open guild orders, filtered by item and buyer, with how much of each you can deliver from your bags. Deliver sends the mails as C.O.D. for you, one stack per mail, and asks first with exactly what is sent and charged (can be switched off).
+- **Create Order** - search every tradeable item by name, set unit price, quantity (starts at 1 or your last quantity for the item) and a duration of 24 hours, 48 hours or 7 days. With aux-addon installed it shows the item's Auction House price. A budget line shows what your open orders may still cost.
 - **My Orders** - state of your own orders (open, in transit, filled, cancelled, expired), every delivery with its payment status, cancel and "Mark Received".
-- **Statistics** - class-colored meters for buyers and sellers: fulfillment, payment, volume, by period.
-- **C.O.D. validation** - an incoming C.O.D. is marked *Verified* only if the sender is a guild member, he announced exactly this delivery, the item, quantity and price match the order, and nothing is overdelivered. Everything else shows *Mismatch* or *Unknown*, with the reason. "Pay Verified" pays only verified mails; optional auto-pay is off by default.
-- **Penalty rule** - new orders are blocked only while you owe an unpaid C.O.D., or after you actively returned a *verified* delivery. Letting a mail expire or returning a mismatching one never counts against you.
+- **Statistics** - class-colored meters for buyers and sellers: fulfillment, payment, volume, for all time, 30 or 7 days.
+- **Item tooltips** - hover any item (bags, bank, vendor, mail, auction, trade, chat links) to see its open guild orders: total open, best price and buyer, the top three orders.
+
+  <img src="screenshots/tooltip.png" alt="Item tooltip with the open guild orders" width="392">
+
+- **C.O.D. validation** - an incoming C.O.D. is marked *Verified* only if the sender is a guild member who announced exactly this delivery, the item, quantity and price match the order, and nothing is overdelivered. Everything else shows *Mismatch* or *Unknown*, with the reason. "Pay Verified" pays only verified mails; optional auto-pay is off by default.
+- **Fair penalty rule** - new orders are blocked only while you owe an unpaid C.O.D., or after you actively returned a *verified* delivery that the order still needed. Letting a mail expire, returning a mismatching one, or sending back a duplicate of something you already paid never counts against you.
+- **Sync status** - the bottom-left box shows whether your data is current: in sync with guildmates, still syncing, or alone with the time of the last full sync.
 - **Guild-scoped data** - events are stored per realm and guild and synced over the guild addon channel. Only guild members take part; a character without a guild sees "Join a guild to use ErrorGuildMarket".
-- **Options** - whisper the buyer after a delivery, auto-pay verified C.O.D., open with the mailbox, minimap button, UI scale.
+- **Options** - whisper the buyer after a delivery, confirm before delivering, auto-pay verified C.O.D., guild orders in tooltips, open with the mailbox, minimap button, UI scale.
 
 ## Options
 
 <img src="screenshots/options-0.1.4.png" alt="The ErrorGuildMarket options window" width="410">
 
-`/egm options` or the minimap button opens the options: whisper the buyer after a delivery, auto-pay verified C.O.D., open with the mailbox, minimap button and the UI scale slider.
+`/egm options` or the minimap button opens the options: whisper the buyer after a delivery, auto-pay verified C.O.D. (off by default), open with the mailbox (off by default), minimap button, guild orders in item tooltips, confirm before delivering, and the UI scale slider.
 
 ## How it works
 

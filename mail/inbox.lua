@@ -79,10 +79,14 @@ local function build(noAuto)
     local o = EGM.Orders and EGM.Orders.get and EGM.Orders.get(e.oid)
     if o and o.buyer == player() and e.cod > 0 and not seenSent[e.sid] then
       local sh = EGM.Orders.shipment and EGM.Orders.shipment(e.sid)
-      if not (sh and sh.seen) then
+      local known = (sh and sh.seen) or (EGM.Orders.wasSeen and EGM.Orders.wasSeen(e.sid))
+      if not known then
         seenSent[e.sid] = true
         if EGM.Journal and EGM.Journal.emit then
-          EGM.Journal.emit("SHIP_SEEN", { sid = e.sid, oid = e.oid })
+          -- qty/cod as they arrived: the order still counts the mail when the seller's SHIP_SENT is missing
+          local d = { sid = e.sid, oid = e.oid }
+          if e.hasItem and e.qty > 0 then d.qty, d.cod = e.qty, e.cod end
+          EGM.Journal.emit("SHIP_SEEN", d)
         end
       else
         seenSent[e.sid] = true

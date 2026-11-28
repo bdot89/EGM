@@ -72,7 +72,7 @@ local function update()
     if o then
       r.order = o
       r.icon:SetTexture(o.tex or "Interface\\Icons\\INV_Misc_QuestionMark")
-      r.cells[1]:SetText(o.name or "?")
+      r.cells[1]:SetText(EGM.Util.qualityText(o.item, o.name or "?"))
       r.cells[2]:SetText(EGM.Util.money(o.price))
       r.cells[3]:SetText(o.qty); r.cells[4]:SetText(o.paid); r.cells[5]:SetText(o.transit); r.cells[6]:SetText(o.open)
       r.cells[7]:SetText((STATE_COLOR[o.state] or "") .. (STATE_TEXT[o.state] or o.state) .. "|r")
