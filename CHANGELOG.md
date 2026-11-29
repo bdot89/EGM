@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.2.0 - 2026-11-29
+
+- **Seven tabs**: Browse, Buy, Sell, Craft, Supplies, Statistics, Options. Create Order and My Orders became Buy and Craft, the options window became a tab.
+- **Browse** is the whole market: buy orders, items for sale and crafting requests in one list (own ones greyed out), with type, player, amount and what you can do. The views All, Buy Orders, For Sale, Crafting and Incoming C.O.D. replace Matching/All Orders; the filters work in every view and the last view is remembered. Deliver and Buy never share a spot; a double click does nothing.
+- **Sell**: list items you sell (price, amount, 24 h / 48 h / 7 days). A guildmate buys any amount; that becomes an order reserved for you at your price. Change or cancel your listings; purchases beyond the listed amount (two buyers at the same moment) are marked; My Sales lists everything you sold. Deliver works right there.
+- **Counter-offers**: offer another unit price or a part of the quantity on a guildmate's order. The buyer accepts, declines or ignores it (it lapses after 3 days). Accept asks first with seller, amount, unit price, sum, your own price and materials, and only accepts exactly that.
+- **Change orders**: unit price, the amount still wanted and the duration of an open order. Deliveries already on their way stay valid.
+- **Craft**: ask for an item to be made; the crafter brings the materials, or you send them (the price is then the crafting fee). Three lists (My Requests, You Can Craft, My Jobs), the steps of every request, whose turn it is, and one button for the next step: Claim, Accept, Send Materials (from the crafter's recipe, read from their profession window), Deliver, Pay C.O.D. Only who knows the recipe can claim; a request without your materials may be delivered by whoever has the finished item.
+- **Blocked: What Now?**: when you cannot place orders, the order buttons say so and open an explanation: every reason, when it ends by itself, and how to end it now (Show Mail, Whisper).
+- **Got Paid** replaces Mark Received: a payment ErrorGuildMarket did not notice is confirmed by the seller who got the gold (Sell, Craft), no longer by the buyer.
+- Fixed: a C.O.D. mail you saw but let expire blocked your new orders for good, and its gold stayed reserved in the budget. Both end once it has gone back. Only a mail that ErrorGuildMarket found Verified blocks at all.
+- Returning a verified delivery blocks new orders for 7 days (before: for good). Paying a new delivery of it from the same seller ends it at once.
+- A payment names the mail's sender, amount and C.O.D.; that seller's delivery counts, also when somebody else announced the same shipment. Older versions ignore the new fields.
+- Got Paid needs a delivery the buyer saw with the announced amount and C.O.D.; a copied mail subject no longer changes which delivery counts.
+- Fixed: Pay Verified paid only one mail per press (the client takes one at a time); the mails are now paid one after the other.
+- **Supplies**: save item kits under any name. Restock places guild buy orders for exactly what is missing in your bags (optionally the bank), minus what you already ordered. Prices: the kit's own, else your last price, else the AH price (aux).
+- **Statistics** rebuilt: guild and you side by side with case counts, filter by group of goods and profession and by time, price history, my cases. Changed orders are not counted as cancelled, partial deliveries count, a payment nobody reported is "unknown". No rankings except who trades most.
+- **Payments**: recognized as soon as the gold leaves, kept over a closed mailbox, a logout or a crash, and never guessed. The seller's "COD Payment" mail confirms a payment the buyer's client could not report.
+- **AH price** (aux) noted with new orders and listings, for the comparison in the statistics.
+- **Questions** before everything that binds gold, goods or a promise; when the facts change while the question is open, nothing is done.
+- **Buttons** that are grey say why in their tooltip. **Counters** on the tabs show what waits for you (entries forged in your name do not count).
+- **Tooltips**: explanations can be switched off; guild market numbers by option or with Shift; what the guild sells shows in item tooltips.
+- **Chat notices**: new guild orders you can deliver from bags or bank (or craft), offers on your orders, answers to your offers, purchases from your listings, materials sent to you. Each can be switched off in the options.
+- **Relist**: an expired order can be ordered again, by default only the part that was never delivered.
+- Fixed: a crafting fee was kept as the item's last price, so Restock could order the item at the fee.
+- Characters on the same PC (other accounts included, needs SuperWoW) share the guild's order data through a local file.
+- Limits: at most 200 open orders (and 200 purchases, 200 listings) per character; orders run at most 7 days; entries dated more than a day ahead or before the addon existed do not count. A forged date no longer keeps the sync status at "Syncing". One sending client can bring at most 5000 new entries at once (5000 per hour).
+- Fixed: an order forged in your name by another client could be delivered and paid by Pay Verified or auto-pay. Orders in your name that this character did not create on this PC are never verified and do not use up your budget. An order id copied with another price, buyer or an earlier date no longer replaces the real order.
+- Such an order can only be cancelled (not changed, relisted or accepted on), it does not count as ordered for Restock and does not block ordering. Pay on a mail that is not verified asks first, with the amount and the reason.
+- Cancelling a crafting order after you sent the materials asks first.
+- Fixed: Deliver could act on an order the filter had hidden; a filtered list could look empty after scrolling; dropping an equipped or vendor item on a form took the last bag item; large amounts of gold ran into the next column.
+- Buttons at the bottom of My Orders, For Sale and Supplies fit the slots of the window.
+- Fixed: an entry whose id was sent as a number stopped the order list from loading, also after a reload.
+- Optional witness: a char that is nearly always online (e.g. a guild chat bot) can confirm or dispute entries that reach you through another player. Officers name it in the guild information with a line `EGM-Witness: Name`. Everything works without it: while it is offline or says nothing, entries count as before. What you heard from a player directly always counts, and payment never relies on the witness.
+- Stricter checks: deliveries, payments and purchases only count when they fit their order; an order whose item name does not match the item is not delivered; a C.O.D. that does not fit the order can no longer close it or block the buyer; a warning names entries in your name that this character did not create.
+- Fixed: Pay Verified and auto-pay could pay two deliveries that together exceed the order.
+- Fixed: after a reload while a mail was under way, Retry offered that mail again.
+- Fixed: an order that ran out was still shown as open until the next event; changing it then created an already expired order.
+- Materials sent for a crafting order give the crafter 48 hours from that moment.
+- Fixed: ids of orders and deliveries could repeat when one character created more than 36 within one second (a restock of many items could lose an order with "Could not store the order").
+- Compatibility: 0.2.0 syncs with 0.1.x. Older versions keep seeing all buy orders, edits and purchases as normal orders and stay in sync; offers, listings and material notes are only seen and synced by 0.2.0.
+
 ## 0.1.12 - 2026-11-28
 
 - Fixed: a buyer who returned a duplicate delivery was blocked from creating orders for good ("You returned a verified C.O.D. delivery"). A return no longer blocks when the buyer had already paid an earlier delivery of the same order, or the order was already filled.

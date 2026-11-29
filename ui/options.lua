@@ -1,205 +1,150 @@
--- EGM options window (EGMOptionsFrame): same look as the main window, i.e. Blizzard's AuctionFrame art (Bid set: plain
--- panel), portrait at 12,-8, gold title at the top, UIPanelCloseButton, UIPanelButtonTemplate buttons, AH label fonts.
--- Only the top tiles (full) and the bottom edge of the bottom tiles (cropped) are used to get a small window.
+-- EGM tab 7: Options on the AH "Bid" art. Four groups: Help & Tooltips, Chat Notices, Mailbox, Display. "Defaults" restores the
+-- check boxes only, "Reset Window" only position and size. `/egm options` and a right click on the minimap button open it.
 EGM = EGM or {}
 EGM.Options = EGM.Options or {}
 local O = EGM.Options
-
-local W, H = 512, 396
-local BOT = H - 256 -- visible height of the cropped bottom tiles (they start right below the 256 px top tiles)
-local USED = 191 -- rows of a bottom tile that carry window art (AuctionFrame: 447 - 256); the rest of the tile is transparent
-local frame = nil
-local boxes = {}
-local slider, scaleLabel
+local K = EGM.UI.K
+local W = { boxes = {} }
 local syncing = false
-
 local function char() return (EGM.DB and EGM.DB.char) or {} end
 
-local ROWS = {
-  { key = "whisper", label = "Whisper buyer after delivery", default = true },
-  { key = "autopay", label = "Auto-pay verified C.O.D. (off by default)", default = false },
-  { key = "openAtMailbox", label = "Open with the mailbox", default = false },
-  { key = "minimap", label = "Show minimap button", default = true },
-  { key = "tooltip", label = "Show guild orders in item tooltips", default = true },
-  { key = "confirmDeliver", label = "Confirm before delivering", default = true },
+O.groups = {
+  { name = "Help & Tooltips", x = 40, y = -84, rows = {
+    { key = "helpTips", label = "Explain buttons and columns in tooltips", tip = "What something is and what it does. Reasons why a button is grey, warnings and everything about gold and goods always show." },
+    { key = "statTips", label = "Guild market numbers in tooltips", tip = "Last guild price, waiting time, demand and the like. Hold Shift to see them in any case." },
+    { key = "tooltip", label = "Guild orders in item tooltips", tip = "Open guild orders and items for sale in the tooltip of every item (bags, bank, vendor, mail, auction, chat)." },
+  } },
+  { name = "Chat Notices", x = 40, y = -200, rows = {
+    { key = "notifyDeliverable", label = "New orders you can deliver", tip = "A chat line when a guildmate orders something you carry, have in the bank or can craft." },
+    { key = "notifyTrade", label = "Offers, purchases, materials", tip = "A chat line for offers on your orders, answers to your offers, purchases from your listings and materials sent to you." },
+    { key = "notifySound", label = "Sound with chat notices" },
+  } },
+  { name = "Mailbox", x = 430, y = -84, rows = {
+    { key = "confirmDeliver", label = "Ask before delivering", tip = "Shows what is sent, to whom and for how much before any mail goes out." },
+    { key = "whisper", label = "Whisper the buyer after a delivery" },
+    { key = "openAtMailbox", label = "Open this window with the mailbox" },
+    { key = "autopay", label = "Pay verified C.O.D. mails automatically", tip = "Off by default. Pays every mail that fits your order exactly as soon as you open the mailbox, without asking." },
+  } },
+  { name = "Display", x = 430, y = -226, rows = {
+    { key = "minimap", label = "Minimap button" },
+  } },
 }
-
-O.rows = ROWS
-
-local function scaleText(v) return string.format("UI scale: %.2f", v) end
-
-local function refresh()
-  for i = 1, table.getn(boxes) do
-    local cb = boxes[i]
-    local v = char()[cb.egmKey]
-    if v == nil then v = cb.egmDefault end
-    cb:SetChecked(v and 1 or nil)
-  end
-  if slider then
-    local s = EGM.Util.getScale()
-    syncing = true
-    slider:SetValue(s)
-    syncing = false
-    scaleLabel:SetText(scaleText(s))
-  end
+-- all check boxes as one list
+O.rows = {}
+for g = 1, table.getn(O.groups) do
+  for i = 1, table.getn(O.groups[g].rows) do table.insert(O.rows, O.groups[g].rows[i]) end
 end
 
-local function build()
-  if frame then return end
-  local f = CreateFrame("Frame", "EGMOptionsFrame", UIParent)
-  f:SetWidth(W); f:SetHeight(H)
-  f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-  f:SetFrameStrata("DIALOG")
-  f:SetToplevel(true)
-  f:EnableMouse(true); f:SetMovable(true); f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() this:StartMoving() end)
-  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
-  f:SetScript("OnShow", function() EGM.Options.refresh() end)
-  f:SetScale(EGM.Util.getScale())
+local function scaleText(v) return string.format("Window size: %.2f", v) end
 
-  local portrait = f:CreateTexture("EGMOptionsPortrait", "BACKGROUND")
-  portrait:SetWidth(58); portrait:SetHeight(58)
-  portrait:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -8)
-  if SetPortraitTexture then SetPortraitTexture(portrait, "player") end
+local function get(key)
+  local v = char()[key]
+  if v == nil then v = EGM.DB.defaults and EGM.DB.defaults[key] end
+  return v == true
+end
+local function set(key, v)
+  char()[key] = v and true or false
+  if key == "minimap" and EGM.Minimap and EGM.Minimap.update then EGM.Minimap.update() end
+  if key == "tooltip" and EGM.Tooltip and EGM.Tooltip.invalidate then EGM.Tooltip.invalidate() end
+end
 
-  local names = { "TopLeft", "TopRight", "BotLeft", "BotRight" }
-  for i = 1, 4 do
-    local t = f:CreateTexture("EGMOptions" .. names[i], "BORDER")
-    t:SetTexture("Interface\\AuctionFrame\\UI-AuctionFrame-Bid-" .. names[i])
-    t:SetWidth(256)
-    local x = 0
-    if i == 2 or i == 4 then x = 256 end
-    if i <= 2 then
-      t:SetHeight(256); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, 0)
-    else
-      t:SetHeight(BOT); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, -(H - BOT))
-      t:SetTexCoord(0, 1, (USED - BOT) / 256, USED / 256)
+function O.refresh()
+  if not W.built then return end
+  for i = 1, table.getn(W.boxes) do W.boxes[i].sync() end
+  local s = EGM.Util.getScale()
+  syncing = true
+  W.slider:SetValue(s)
+  syncing = false
+  W.scaleLabel:SetText(scaleText(s))
+end
+
+function O.build(f)
+  W.f = f
+  local n = 0
+  for g = 1, table.getn(O.groups) do
+    local grp = O.groups[g]
+    K.label(f, "GameFontNormal", grp.x, grp.y, grp.name)
+    local line = f:CreateTexture(nil, "ARTWORK")
+    line:SetTexture("Interface\\Buttons\\WHITE8X8")
+    line:SetVertexColor(1, 0.82, 0, 0.35)
+    line:SetWidth(340); line:SetHeight(1)
+    line:SetPoint("TOPLEFT", f, "TOPLEFT", grp.x, grp.y - 16)
+    for i = 1, table.getn(grp.rows) do
+      local r = grp.rows[i]
+      n = n + 1
+      local cb = K.check("EGMOptionsCheck" .. n, f, r.label, grp.x + 4, grp.y - 22 - (i - 1) * 24, function() return get(r.key) end,
+        function(v) set(r.key, v) end, r.tip and { title = r.label, lines = { r.tip } } or nil)
+      cb.egmKey = r.key
+      W.boxes[n] = cb
     end
   end
-
-  local title = f:CreateFontString("EGMOptionsTitle", "ARTWORK", "GameFontNormal")
-  title:SetPoint("TOP", f, "TOP", 0, -18)
-  title:SetText("|cffd94f2bError|rGuildMarket - Options")
-
-  local close = CreateFrame("Button", "EGMOptionsClose", f, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 3, -8)
-
-  for i = 1, table.getn(ROWS) do
-    local r = ROWS[i]
-    local name = "EGMOptionsCheck" .. i
-    local cb = CreateFrame("CheckButton", name, f, "UICheckButtonTemplate")
-    cb:SetWidth(24); cb:SetHeight(24)
-    cb:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -88 - (i - 1) * 28)
-    local text = getglobal(name .. "Text")
-    if text then
-      text:SetText(r.label)
-      if GameFontHighlight and text.SetFontObject then text:SetFontObject(GameFontHighlight) end
-    end
-    cb.egmKey = r.key
-    cb.egmDefault = r.default
-    cb:SetScript("OnClick", function()
-      char()[this.egmKey] = (this:GetChecked() == 1)
-      if this.egmKey == "minimap" and EGM.Minimap and EGM.Minimap.update then EGM.Minimap.update() end
-    end)
-    table.insert(boxes, cb)
-  end
-
-  scaleLabel = f:CreateFontString("EGMOptionsScaleLabel", "ARTWORK", "GameFontNormalSmall")
-  scaleLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 38, -(88 + table.getn(ROWS) * 28 + 14))
-  scaleLabel:SetText(scaleText(EGM.Util.getScale()))
-
-  slider = CreateFrame("Slider", "EGMOptionsScale", f, "OptionsSliderTemplate")
-  slider:SetWidth(240); slider:SetHeight(16)
-  slider:SetPoint("TOPLEFT", scaleLabel, "BOTTOMLEFT", 0, -14)
-  slider:SetMinMaxValues(EGM.Util.SCALE_MIN, EGM.Util.SCALE_MAX)
-  slider:SetValueStep(EGM.Util.SCALE_STEP)
-  slider:SetValue(EGM.Util.getScale())
+  -- Display: size slider and window reset
+  local x, y = 438, -280
+  W.scaleLabel = K.label(f, "GameFontNormalSmall", x, y, scaleText(EGM.Util.getScale()), 240, "EGMOptionsScaleLabel")
+  W.slider = CreateFrame("Slider", "EGMOptionsScale", f, "OptionsSliderTemplate")
+  W.slider:SetWidth(240); W.slider:SetHeight(16)
+  W.slider:SetPoint("TOPLEFT", f, "TOPLEFT", x, y - 18)
+  W.slider:SetMinMaxValues(EGM.Util.SCALE_MIN, EGM.Util.SCALE_MAX)
+  W.slider:SetValueStep(EGM.Util.SCALE_STEP)
+  W.slider:SetValue(EGM.Util.getScale())
   local lo, hi, tx = getglobal("EGMOptionsScaleLow"), getglobal("EGMOptionsScaleHigh"), getglobal("EGMOptionsScaleText")
   if lo then lo:SetText(string.format("%.1f", EGM.Util.SCALE_MIN)) end
   if hi then hi:SetText(string.format("%.1f", EGM.Util.SCALE_MAX)) end
   if tx then tx:SetText("") end
-  slider:SetScript("OnValueChanged", function()
-    if syncing then return end
-    local s = EGM.Options.setScale(this:GetValue())
-    scaleLabel:SetText(scaleText(s))
-  end)
-
-  -- the three slots of the AH bottom art: version box, then two button slots left of Close
-  local ver = f:CreateFontString("EGMOptionsVersion", "ARTWORK", "NumberFontNormal")
-  ver:SetWidth(180); ver:SetHeight(22)
-  ver:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 32, 14) -- left padding like the AH input box
-  if ver.SetJustifyH then ver:SetJustifyH("LEFT") end
-  if ver.SetJustifyV then ver:SetJustifyV("MIDDLE") end
-  ver:SetText("ErrorGuildMarket " .. tostring(EGM.VERSION or "?"))
-
-  local function tip(btn, title, text)
-    btn:SetScript("OnEnter", function()
-      if GameTooltip then GameTooltip:SetOwner(this, "ANCHOR_TOP"); GameTooltip:SetText(title, 1, 0.82, 0); GameTooltip:AddLine(text, 1, 1, 1, 1); GameTooltip:Show() end
-    end)
-    btn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  -- The slider sits in the window it sizes: sizing while it is dragged moves it under the mouse and the value swings between
+  -- the ends. So the label follows the drag and the window is sized when the mouse lets go.
+  local wanted = nil
+  local function apply()
+    if not wanted then return end
+    local v = wanted
+    wanted = nil
+    O.setScale(v)
   end
-
-  local done = CreateFrame("Button", "EGMOptionsDoneBtn", f, "UIPanelButtonTemplate")
-  done:SetWidth(80); done:SetHeight(22)
-  done:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 14) -- same offset as the Close button of the main window / AH art slot
-  done:SetText("Close")
-  done:SetScript("OnClick", function() EGMOptionsFrame:Hide() end)
-
-  local reset = CreateFrame("Button", "EGMOptionsResetWindowBtn", f, "UIPanelButtonTemplate")
-  reset:SetWidth(80); reset:SetHeight(22)
-  reset:SetPoint("RIGHT", done, "LEFT", 0, 0)
-  reset:SetText("Reset")
-  reset:SetScript("OnClick", function() if EGM.UI and EGM.UI.resetWindow then EGM.UI.resetWindow() end end)
-  tip(reset, "Reset", "Window position and scale back to default: the ErrorGuildMarket and options windows return to their default place and the UI scale is set to 1.0.")
-  local defs = CreateFrame("Button", "EGMOptionsDefaultsBtn", f, "UIPanelButtonTemplate")
-  defs:SetWidth(80); defs:SetHeight(22)
-  defs:SetPoint("RIGHT", reset, "LEFT", 0, 0)
-  defs:SetText("Defaults")
-  defs:SetScript("OnClick", function() EGM.Options.resetDefaults() end)
-  tip(defs, "Defaults", "Resets all options on this page and the UI scale to their default values.")
-
-  frame = f
-  if UISpecialFrames then table.insert(UISpecialFrames, "EGMOptionsFrame") end
-  f:Hide()
+  W.slider:SetScript("OnValueChanged", function()
+    if syncing then return end
+    wanted = EGM.Util.clampScale(this:GetValue())
+    W.scaleLabel:SetText(scaleText(wanted))
+  end)
+  W.slider:SetScript("OnMouseUp", apply)
+  W.slider:SetScript("OnHide", apply)
+  W.reset = K.button("EGMOptionsResetWindowBtn", f, 110, "Reset Window", { title = "Reset Window", help = "Puts the window back to its default place and size. Your settings stay." },
+    function() if EGM.UI.resetWindow then EGM.UI.resetWindow() end end)
+  W.reset:SetPoint("TOPLEFT", f, "TOPLEFT", x, y - 52)
+  -- bottom bar
+  W.close = K.close("EGMOptionsClose", f)
+  W.defaults = K.bar("EGMOptionsDefaultsBtn", f, 80, "Defaults", W.close, 0, { title = "Defaults", help = "Sets all check boxes on this page back. Position and size stay." },
+    function() O.resetDefaults() end)
+  W.version = f:CreateFontString("EGMOptionsVersion", "ARTWORK", "GameFontHighlightSmall")
+  W.version:SetPoint("LEFT", f, "BOTTOMLEFT", 230, 25)
+  W.version:SetText("ErrorGuildMarket " .. tostring(EGM.VERSION or "?"))
+  W.built = true
+  O.refresh()
 end
+O.widgets = W
 
-function O.refresh() refresh() end
-
--- recenters the options window
-function O.center()
-  if frame then frame:ClearAllPoints(); frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
-end
-
--- "Defaults" button: every option back to its default and the scale to 1.0; checkboxes and slider follow
+-- "Defaults": the check boxes only
 function O.resetDefaults()
   local c = char()
   for k, v in pairs(EGM.DB.defaults or {}) do c[k] = v end
-  O.setScale(EGM.Util.SCALE_DEFAULT)
   if EGM.Minimap and EGM.Minimap.update then EGM.Minimap.update() end
-  refresh()
+  if EGM.Tooltip and EGM.Tooltip.invalidate then EGM.Tooltip.invalidate() end
+  O.refresh()
 end
 
--- scales this window to the saved value (called by UI.setScale and on build)
-function O.applyScale()
-  if frame then frame:SetScale(EGM.Util.getScale()) end
-  if slider then refresh() end -- slider position and label follow every path (load, restore, UI.setScale)
-end
-
+-- the slider and its label follow every change of the scale (load, reset, slider)
+function O.applyScale() O.refresh() end
 -- slider callback: saves, scales all EGM windows; returns the snapped value
 function O.setScale(v)
   if EGM.UI and EGM.UI.setScale then return EGM.UI.setScale(v) end
   local s = EGM.Util.saveScale(v)
-  O.applyScale()
+  O.refresh()
   return s
 end
 
+local INDEX = 7
+function O.show() EGM.UI.show(INDEX) end
 function O.toggle()
-  build()
-  if frame:IsShown() then frame:Hide() else frame:Show() end
+  if EGM.UI.isShown() and EGM.UI.active() == INDEX then EGM.UI.hide() else O.show() end
 end
 
-function O.show()
-  build()
-  frame:Show()
-end
+EGM.UI.registerTab(INDEX, O.build, O.refresh, "Bid")

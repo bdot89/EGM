@@ -1,6 +1,8 @@
 -- EGM core: namespace, callbacks, money, ids, item helpers (Lua 5.0)
 EGM = EGM or {}
-EGM.VERSION = "0.1.12"
+-- The released number. Test builds keep it: every client tells the guild its version (HI/PING) and older clients then
+-- announce "a newer version is available", so the number goes up only with the Gitea release (EGM.toc, README too).
+EGM.VERSION = "0.2.0"
 EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 
@@ -157,12 +159,14 @@ local function hash(str)
   for i = 1, string.len(str or "") do h = math.mod(h * 31 + string.byte(str, i), 1679616) end
   return h
 end
-local counter = 0
--- 8 chars: 2 from the char name, 4 from the clock, 2 from a counter + random; unique enough between a guild's clients
+local lastSec, counter = nil, 0
+-- 8 chars: 2 from the char name, 4 from the clock, 2 from a counter that runs on within the same second (starting at a
+-- random value per second). Up to 1296 ids per second and client never repeat; before 0.2.0 the counter wrapped after 36
+-- ids, so a supply restock of many items could produce the same id twice and lose an order.
 function U.newId(prefix)
-  counter = math.mod(counter + 1, 36)
-  local tail = math.mod(counter * 36 + math.random(0, 35), 1296)
-  return (prefix or "") .. b36(hash(U.player()), 2) .. b36(math.mod(U.now(), 1679616), 4) .. b36(tail, 2)
+  local now = U.now()
+  if now ~= lastSec then lastSec = now; counter = math.random(0, 647) else counter = counter + 1 end
+  return (prefix or "") .. b36(hash(U.player()), 2) .. b36(math.mod(now, 1679616), 4) .. b36(math.mod(counter, 1296), 2)
 end
 -- short form for display ("#A7F29K")
 function U.shortId(id) return id and string.sub(id, -6) or "?" end
@@ -238,4 +242,40 @@ function U.real(name)
   local o = type(m) == "table" and rawget(m, "orig") or nil
   if type(o) == "table" and type(o[name]) == "function" then return o[name] end
   return g[name]
+end
+
+-- event ids carry a hash of their creator's name (newId, after the one-letter prefix): true = name may have made this id
+function U.idFits(id, name)
+  return type(id) == "string" and type(name) == "string" and string.sub(id, 2, 3) == b36(hash(name), 2)
+end
+
+-- item on the cursor: 1.12 has no GetCursorInfo, so the functions that pick one up are watched. Anything that puts another
+-- thing on the cursor forgets the last pick (an equipped item or a vendor's dropped on the form took the last bag item).
+local pick = nil
+local function watch(name, fn)
+  local orig = getglobal(name)
+  if not orig then return end
+  setglobal(name, function(a1, a2, a3, a4, a5)
+    pick = fn and fn(a1, a2) or nil
+    return orig(a1, a2, a3, a4, a5)
+  end)
+end
+local function fromBag(bag, slot) return { bag = bag, slot = slot } end
+local watched = false
+function U.watchCursor()
+  if watched then return end
+  watched = true
+  watch("PickupContainerItem", fromBag)
+  watch("SplitContainerItem", fromBag)
+  watch("PickupInventoryItem", function(slot) return { inv = slot } end)
+  watch("PickupBagFromSlot", function(slot) return { inv = slot } end)
+  local others = { "PickupMerchantItem", "PickupAction", "PickupSpell", "PickupMacro", "PickupGuildBankItem", "ClickSendMailItemButton",
+    "ClickAuctionSellItemButton", "ClickTradeButton", "PickupPlayerMoney", "PickupTradeMoney", "PickupStablePet", "PickupPetAction" }
+  for i = 1, table.getn(others) do watch(others[i], nil) end
+end
+-- link of the item on the cursor (nil = none, or not known where it came from)
+function U.cursorLink()
+  if not (CursorHasItem and CursorHasItem()) or not pick then return nil end
+  if pick.inv then return GetInventoryItemLink and GetInventoryItemLink("player", pick.inv) or nil end
+  return GetContainerItemLink(pick.bag, pick.slot)
 end

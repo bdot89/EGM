@@ -6,9 +6,13 @@ local PREFIX, MAX_MESSAGE = "EGM", 252 -- prefix + body <= 255 bytes
 local queue, head, tail = {}, 1, 0
 local controls, controlHead, controlTail = {}, 1, 0
 local assemblies, assemblyCount, peers = {}, 0, {}
+-- peers asked for their data recently: the next election asks another one (security review 2026-11-29: one forged HI
+-- with a huge count captured the only login sync and the status stayed "Syncing" forever)
+local wantTried = {}
 local syncJobs, syncHead, syncTail, syncClock = {}, 1, 0, 0
 local serial, credit, housekeeping = 0, 0, 0
 local started, loginAt, electionAt, nextPing, warned
+local firstElection -- the login election is pending (the status shows "checking" only for that one)
 local function player()
     if EGM.Util and EGM.Util.player then return EGM.Util.player() end
     return UnitName("player")
@@ -107,15 +111,35 @@ function C.broadcast(ev)
     local wire = C.serialize(ev)
     if wire then return send("EV~" .. wire) end
 end
-local function summary()
+-- HI/PING report only the legacy event types (what 0.1.x clients store), so old and new clients agree on the counts;
+-- the 0.2.0 types are reported by XS and fetched by XW, messages older clients ignore.
+local function summary(ext)
+    if EGM.Journal and EGM.Journal.summary then return EGM.Journal.summary(ext) end
+    if ext then return 0, 0 end
     local all = EGM.Journal and EGM.Journal.all and EGM.Journal.all() or {}
     local newest = 0
     for _, ev in ipairs(all) do if ev.at and ev.at > newest then newest = ev.at end end
     return table.getn(all), newest
 end
+-- a reported newest date in the far future says nothing (one forged entry kept every client at "Syncing")
+local function plainNewest(n)
+    if EGM.Journal and EGM.Journal.plausible and not EGM.Journal.plausible(n) then return 0 end
+    return n
+end
+local function throttled(name) return EGM.Journal and EGM.Journal.throttled and EGM.Journal.throttled(name) end
 local function hello(kind, target)
     local count, newest = summary()
     send(kind .. "~" .. (EGM.PROTO or 1) .. "~" .. escape(EGM.VERSION or "0") .. "~" .. count .. "~" .. newest .. "~" .. escape(target or ""))
+    local xcount, xnewest = summary(true)
+    send("XS~" .. (EGM.PROTO or 1) .. "~" .. xcount .. "~" .. xnewest)
+end
+local function isExt(ev) return EGM.Journal and EGM.Journal.isExt and EGM.Journal.isExt(ev.t) or false end
+local function queueSync(ext, since)
+    if EGM.Journal and EGM.Journal.all and syncTail - syncHead < 8 then
+        syncTail = syncTail + 1
+        local all = EGM.Journal.all()
+        syncJobs[syncTail] = {events = all, index = 1, last = table.getn(all), since = since, ext = ext and true or false}
+    end
 end
 local function newer(a, b)
     local aa, bb = {}, {}
@@ -135,6 +159,108 @@ local function noteInSync(proto, count, newest)
     local m = syncMeta()
     if m and count <= mine and newest <= mineNewest then m.lastSync = time() end
 end
+-- Witness (optional, see core/journal.lua). Its name is one line of the guild information text, "EGM-Witness: Name": only
+-- ranks with that right can set it, and the server hands it out. Messages (clients before 0.2.0 ignore them all):
+--   WH~proto~since   the witness is here and has recorded first-hand entries since that time
+--   WQ~witness~proto~id~id...   a client asks about entries it only holds relayed (all clients hear the answers)
+--   WE~entry   the witness: "I heard this entry from its origin, exactly like this"
+--   WD~proto~id~id...   the witness: "I was there at that time and its origin did not send this"
+-- No answer means: counts as always.
+local W = { LIVE = 1800, ASK_EVERY = 30, ASK_AGAIN = 1800, IDS = 16, asked = {}, sentAgain = {} }
+EGM.Witness = W
+function W.name() return EGM.Journal and EGM.Journal.witness and EGM.Journal.witness() end
+function W.parse(t)
+    local _, _, n = string.find(t, "[Ee][Gg][Mm]%-[Ww]itness:%s*([^%s%c|,;~]+)")
+    if n and string.len(n) <= 24 then return n end
+end
+-- "" may mean "not loaded yet": only after a minute online it means that there is none
+function W.readName()
+    local m = syncMeta()
+    if not m or not GetGuildInfoText then return end
+    local t = GetGuildInfoText()
+    if type(t) ~= "string" or (t == "" and not (W.start and GetTime() - W.start > 60)) then return end
+    local n = W.parse(t)
+    local g = EGM.DB.guildName and EGM.DB.guildName()
+    if g ~= W.guild then W.guild = g; W.since = nil; W.heard = nil end
+    if n == m.witness then return end
+    m.witness = n
+    W.since = nil; W.heard = nil
+    if EGM.Orders and EGM.Orders.invalidate then EGM.Orders.invalidate() end
+    if EGM.Fire then EGM.Fire("STATE") end
+end
+-- online and able to answer
+function W.online()
+    local n = W.name()
+    local p = n and peers[n]
+    return p and W.since and GetTime() - p.at <= 180 and true or false
+end
+local function plainId(id) return type(id) == "string" and string.len(id) <= 24 and string.find(id, "^[%w%-_]+$") and true or false end
+function W.receive(p, payload, sender)
+    local kind, now = p[1], GetTime()
+    if kind == "WQ" then
+        -- someone else asks: the answers come for everybody. Exactly the form the witness answers, and only for two
+        -- minutes: a question it would not understand must not keep the others from asking.
+        if W.name() and p[2] == escape(W.name()) and p[3] == tostring(EGM.PROTO or 1) and table.getn(p) <= 3 + W.IDS then
+            for i = 4, table.getn(p) do
+                if plainId(p[i]) and EGM.Journal.has(p[i]) and not W.asked[p[i]] then W.asked[p[i]] = now - W.ASK_AGAIN + 120 end
+            end
+        end
+        return
+    end
+    if sender ~= W.name() then return end
+    W.heard = now
+    EGM.Journal.setWitnessLive(true)
+    if kind == "WH" then
+        local proto, since = tonumber(p[2]), tonumber(p[3])
+        if proto == (EGM.PROTO or 1) and finite(since) then
+            if not W.since then W.askAt = now + 5 + math.random(0, 40) end
+            W.since = since
+        end
+    elseif kind == "WE" then
+        local ev = C.deserialize(string.sub(payload, 4))
+        if ev then EGM.Journal.attest(ev, sender) end
+    elseif kind == "WD" and tonumber(p[2]) == (EGM.PROTO or 1) then
+        for i = 3, table.getn(p) do
+            local own = plainId(p[i]) and EGM.Journal.deny(p[i], sender)
+            -- this char did create it: send it again, at most every 10 minutes
+            if own and not (W.sentAgain[p[i]] and now - W.sentAgain[p[i]] < 600) then
+                if C.broadcast(own) then W.sentAgain[p[i]] = now end
+            end
+        end
+    end
+end
+-- ask about relayed entries the witness has not confirmed (only those it can know; disputed ones again every half hour)
+function W.ask()
+    local me, name, now = player(), W.name(), GetTime()
+    local all, ids = EGM.Journal.all(), nil
+    for i = 1, table.getn(all) do
+        local ev = all[i]
+        if ev.relay and ev.o ~= me and ev.at >= W.since and EGM.Journal.rank(ev) == 2 and
+            not (W.asked[ev.id] and now - W.asked[ev.id] < W.ASK_AGAIN) and plainId(ev.id) then
+            ids = ids or {}
+            table.insert(ids, ev.id)
+            W.asked[ev.id] = now
+            if table.getn(ids) >= W.IDS then break end
+        end
+    end
+    if not ids then return end
+    local msg = "WQ~" .. escape(name) .. "~" .. (EGM.PROTO or 1)
+    for i = 1, table.getn(ids) do
+        if string.len(msg) + 1 + string.len(ids[i]) > MAX_MESSAGE then W.asked[ids[i]] = nil
+        else msg = msg .. "~" .. ids[i] end
+    end
+    send(msg)
+end
+function W.update(now)
+    W.start = W.start or now
+    if not W.nextRead or now >= W.nextRead then W.nextRead = now + 20; W.readName() end
+    -- a dispute only counts while the witness is around: half an hour after its last word nothing is hidden any more
+    if EGM.Journal and EGM.Journal.setWitnessLive then EGM.Journal.setWitnessLive(W.name() and W.heard and now - W.heard <= W.LIVE) end
+    if W.askAt and now >= W.askAt then
+        W.askAt = now + W.ASK_EVERY
+        if W.online() then W.ask() end
+    end
+end
 local function receive(payload, sender)
     if string.sub(payload, 1, 3) == "EV~" then
         local ev = C.deserialize(string.sub(payload, 4))
@@ -146,25 +272,40 @@ local function receive(payload, sender)
     if (p[1] == "HI" or p[1] == "PING") and table.getn(p) == 6 then
         local proto, ver, count, newest, target = tonumber(p[2]), unescape(p[3]), tonumber(p[4]), tonumber(p[5]), unescape(p[6])
         if not finite(proto) or not ver or not finite(count) or count < 0 or not finite(newest) or not target then return end
-        peers[sender] = {proto = proto, count = count, newest = newest, at = GetTime()}
+        newest = plainNewest(newest)
+        local old = peers[sender]
+        peers[sender] = {proto = proto, count = count, newest = newest, at = GetTime(),
+            xcount = old and old.xcount, xnewest = old and old.xnewest, lastWant = old and old.lastWant, lastXWant = old and old.lastXWant}
         noteInSync(proto, count, newest)
-        if not warned and (proto > (EGM.PROTO or 1) or newer(ver, EGM.VERSION or "0")) then
+        local plainVer = string.len(ver) <= 16 and string.find(ver, "^%d+[%d%.]*$") -- shown in the chat: numbers only, no text or markup
+        if not warned and plainVer and (proto > (EGM.PROTO or 1) or newer(ver, EGM.VERSION or "0")) then
             warned = true
+            C.update_available = {version = ver, from = sender}
             if EGM.Fire then EGM.Fire("UPDATE", ver) end
-            if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("[ErrorGuildMarket] A newer version is available: " .. ver) end
+            if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[ErrorGuildMarket]|r A newer version is available: " .. ver ..
+                " (" .. sender .. " uses it). You have " .. (EGM.VERSION or "?") .. ".") end
         end
         if p[1] == "HI" and target == "" and proto == (EGM.PROTO or 1) then hello("HI", sender) end
     elseif p[1] == "WANT" and table.getn(p) == 4 then
         local target, at, proto = unescape(p[2]), tonumber(p[3]), tonumber(p[4])
         if target ~= player() or not finite(at) or at < 0 or proto ~= (EGM.PROTO or 1) then return end
         local peer = peers[sender]
-        if not peer or GetTime() - peer.at > 180 or (peer.lastWant and GetTime() - peer.lastWant < 30) then return end
+        if not peer or GetTime() - peer.at > 180 or (peer.lastWant and GetTime() - peer.lastWant < 120) then return end
         peer.lastWant = GetTime()
-        if EGM.Journal and EGM.Journal.all and syncTail - syncHead < 8 then
-            syncTail = syncTail + 1
-            local all = EGM.Journal.all()
-            syncJobs[syncTail] = {events = all, index = 1, last = table.getn(all), since = at}
-        end
+        queueSync(false, at)
+    elseif p[1] == "XS" and table.getn(p) == 4 then
+        local proto, xcount, xnewest = tonumber(p[2]), tonumber(p[3]), tonumber(p[4])
+        local peer = peers[sender]
+        if not peer or proto ~= peer.proto or not finite(xcount) or xcount < 0 or not finite(xnewest) then return end
+        peer.xcount, peer.xnewest = xcount, plainNewest(xnewest)
+    elseif p[1] == "WH" or p[1] == "WQ" or p[1] == "WE" or p[1] == "WD" then W.receive(p, payload, sender)
+    elseif p[1] == "XW" and table.getn(p) == 4 then
+        local target, at, proto = unescape(p[2]), tonumber(p[3]), tonumber(p[4])
+        if target ~= player() or not finite(at) or at < 0 or proto ~= (EGM.PROTO or 1) then return end
+        local peer = peers[sender]
+        if not peer or GetTime() - peer.at > 180 or (peer.lastXWant and GetTime() - peer.lastXWant < 120) then return end
+        peer.lastXWant = GetTime()
+        queueSync(true, at)
     end
 end
 function C.receive(prefix, message, channel, sender)
@@ -200,21 +341,30 @@ end
 function C.syncStatus()
     local now = GetTime()
     local count, newest = summary()
+    local xcount, xnewest = summary(true)
     local online, missing, newer = 0, 0, false
     local name, p
     for name, p in pairs(peers) do
         if p.proto == (EGM.PROTO or 1) and now - p.at <= 180 then
             online = online + 1
-            if p.count - count > missing then missing = p.count - count end
+            local miss = math.max(0, p.count - count)
+            if p.xcount then
+                miss = miss + math.max(0, p.xcount - xcount)
+                if p.xnewest > xnewest then newer = true end
+            end
+            if miss > missing then missing = miss end
             if p.newest > newest then newer = true end
         end
     end
+    count = count + xcount
+    if xnewest > newest then newest = xnewest end
     local m = syncMeta()
     local state = "alone"
     if missing > 0 or newer then state = "syncing"
     elseif online > 0 then state = "synced"
-    elseif not started or loginAt or electionAt then state = "checking" end
-    return {state = state, peers = online, missing = missing, count = count, newest = newest, lastSync = m and m.lastSync}
+    elseif not started or loginAt or firstElection then state = "checking" end
+    return {state = state, peers = online, missing = missing, count = count, newest = newest, lastSync = m and m.lastSync,
+        update = C.update_available}
 end
 local function ago(s)
     if s < 90 then return "just now" end
@@ -233,6 +383,7 @@ end
 -- tooltip lines
 function C.syncTip(s, nowEpoch)
     local t = {"Order data sync"}
+    if s.update then table.insert(t, "|cffffd100Newer version available: " .. s.update.version .. " (you have " .. (EGM.VERSION or "?") .. ").|r") end
     table.insert(t, "You hold " .. s.count .. (s.count == 1 and " entry" or " entries") .. (s.newest > 0 and (", newest " .. ago(nowEpoch - s.newest)) or "") .. ".")
     if s.state == "synced" then table.insert(t, "Same data as " .. s.peers .. " guildmate(s) online with ErrorGuildMarket.")
     elseif s.state == "syncing" then table.insert(t, "A guildmate holds newer data" .. (s.missing > 0 and (" (" .. s.missing .. " entries)") or "") .. ": it is coming in now.")
@@ -241,6 +392,7 @@ function C.syncTip(s, nowEpoch)
     if s.lastSync then table.insert(t, "Last full sync: " .. ago(nowEpoch - s.lastSync) .. ".")
     elseif s.count > 0 then table.insert(t, "Last full sync: unknown (recorded only since this update).")
     else table.insert(t, "No order data yet: it arrives when a guildmate with ErrorGuildMarket is online.") end
+    if W.name() then table.insert(t, "Witness: " .. W.name() .. (W.online() and " (online)." or " (not online; everything works without it).")) end
     if s.state == "alone" then table.insert(t, "Orders or payments made while you were not synced may be missing until someone with ErrorGuildMarket is online.") end
     return t
 end
@@ -253,35 +405,60 @@ end
 C.start = C.init -- core/init.lua may explicitly start communication.
 function C.update(dt)
     local now = GetTime()
+    if started then W.update(now) end
     if started and loginAt and now >= loginAt then
-        loginAt = nil; hello("HI"); electionAt = now + 3
+        loginAt = nil; hello("HI"); electionAt = now + 3; firstElection = true
     end
     if electionAt and now >= electionAt then
-        electionAt = nil
+        electionAt = nil; firstElection = nil
         local count, newest = summary()
         local chosen, name, peer
         for name, peer in pairs(peers) do
-            if peer.proto == (EGM.PROTO or 1) and now - peer.at <= 180 and
+            if peer.proto == (EGM.PROTO or 1) and now - peer.at <= 180 and not (wantTried[name] and now - wantTried[name] < 150) and not throttled(name) and
                 (peer.count > count or peer.newest > newest) and (not chosen or name < chosen) then chosen = name end
         end
         -- Request all on a count mismatch: timestamps alone cannot reveal old holes.
         if chosen then
+            wantTried[chosen] = now
             local since = 0
             if peers[chosen].count == count then since = math.max(0, newest - 1) end
             send("WANT~" .. escape(chosen) .. "~" .. since .. "~" .. (EGM.PROTO or 1))
         end
+        -- the same election for the 0.2.0 events among peers that reported them
+        local xcount, xnewest = summary(true)
+        local xchosen
+        for name, peer in pairs(peers) do
+            if peer.proto == (EGM.PROTO or 1) and now - peer.at <= 180 and peer.xcount and not (wantTried["x" .. name] and now - wantTried["x" .. name] < 150) and not throttled(name) and
+                (peer.xcount > xcount or peer.xnewest > xnewest) and (not xchosen or name < xchosen) then xchosen = name end
+        end
+        if xchosen then
+            wantTried["x" .. xchosen] = now
+            local since = 0
+            if peers[xchosen].xcount == xcount then since = math.max(0, xnewest - 1) end
+            send("XW~" .. escape(xchosen) .. "~" .. since .. "~" .. (EGM.PROTO or 1))
+        end
     end
-    if started and nextPing and now >= nextPing then nextPing = now + 60; hello("PING") end
+    -- every minute: presence, and a new election while a peer still reports more (another peer than the last one asked)
+    if started and nextPing and now >= nextPing then nextPing = now + 60; hello("PING"); electionAt = electionAt or (now + 3) end
     syncClock = syncClock + dt
     if syncClock >= 0.125 then
         syncClock = 0
         -- Feed the bounded queue gradually, even for a many-thousand-event history.
         local job = syncJobs[syncHead]
         if job and tail - head < 64 then
+            -- skip what this job does not send (other kind, too old) without spending a send slot
+            local skipped = 0
+            while job.index <= job.last and skipped < 200 do
+                local e = job.events[job.index]
+                if e and e.at >= job.since and isExt(e) == job.ext then break end
+                job.index = job.index + 1; skipped = skipped + 1
+            end
             local ev = job.index <= job.last and job.events[job.index]
             if ev then
-                if ev.at >= job.since then C.broadcast(ev) end
+                if ev.at >= job.since and isExt(ev) == job.ext then C.broadcast(ev) end
                 job.index = job.index + 1
+            elseif job.index <= job.last then
+                -- still skipping
             else
                 syncJobs[syncHead] = nil; syncHead = syncHead + 1
                 if syncHead > syncTail then syncHead = 1; syncTail = 0 end

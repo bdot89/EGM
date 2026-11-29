@@ -6,9 +6,12 @@ EGM.UI = EGM.UI or {}
 local UI = EGM.UI
 
 local W, H = 832, 447
-local NUM_TABS = 4
-local TAB_NAMES = { "Browse", "Create Order", "My Orders", "Statistics" }
-local DEFAULT_ART = { "Browse", "Auction", "Bid", "Bid" }
+local NUM_TABS = 7
+local TAB_NAMES = { "Browse", "Buy", "Sell", "Craft", "Supplies", "Statistics", "Options" }
+local TAB_TODO = { [2] = "buy", [3] = "sell", [4] = "craft" } -- what waits for this char (Orders.todo)
+local DEFAULT_ART = { "Browse", "Auction", "Auction", "Auction", "Auction", "Browse", "Bid" }
+-- up to 0.1.12 the tabs were Browse, Create Order, My Orders, Statistics (, For Sale, Supplies in test builds)
+local OLD_TAB = { 1, 2, 2, 6, 1, 5 }
 local TILES = { { "TopLeft", 256, 256, 0, 0 }, { "Top", 320, 256, 256, 0 }, { "TopRight", 256, 256, 576, 0 },
                 { "BotLeft", 256, 256, 0, -256 }, { "Bot", 320, 256, 256, -256 }, { "BotRight", 256, 256, 576, -256 } }
 
@@ -62,6 +65,23 @@ local function selectTab(i)
   local c = db(); if c then c.ui = c.ui or {}; c.ui.tab = i end
 end
 
+-- counters on the tabs: offers to answer, purchases to deliver, crafting to do
+local tabText = {}
+local function updateTabs()
+  if not tabs then return end
+  local todo = EGM.Orders and EGM.Orders.todo and EGM.Orders.todo() or {}
+  for i = 1, NUM_TABS do
+    local n = TAB_TODO[i] and todo[TAB_TODO[i]] or 0
+    local text = TAB_NAMES[i] .. (n > 0 and (" |cff20ff20(" .. n .. ")|r") or "")
+    if tabText[i] ~= text then
+      tabText[i] = text
+      tabs[i]:SetText(text)
+      if PanelTemplates_TabResize then PanelTemplates_TabResize(0, tabs[i]) end
+    end
+  end
+end
+function UI.tabText(i) return tabText[i] end
+
 local function create()
   if frame then return frame end
   frame = CreateFrame("Frame", "EGMFrame", UIParent)
@@ -74,7 +94,7 @@ local function create()
   frame:SetScript("OnDragStart", function() this:StartMoving() end)
   frame:SetScript("OnDragStop", function() this:StopMovingOrSizing(); savePos() end)
   frame:SetScript("OnShow", function() if PlaySound then PlaySound("AuctionWindowOpen") end end)
-  frame:SetScript("OnHide", function() if PlaySound then PlaySound("AuctionWindowClose") end end)
+  frame:SetScript("OnHide", function() if UI.Block then UI.Block.hide() end if PlaySound then PlaySound("AuctionWindowClose") end end)
 
   portrait = frame:CreateTexture("EGMFramePortrait", "BACKGROUND")
   portrait:SetWidth(58); portrait:SetHeight(58)
@@ -102,6 +122,7 @@ local function create()
     local b = CreateFrame("Button", "EGMFrameTab" .. i, frame, "CharacterFrameTabButtonTemplate")
     b:SetID(i)
     b:SetText(TAB_NAMES[i])
+    tabText[i] = TAB_NAMES[i]
     if i == 1 then b:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 15, 11)
     else b:SetPoint("TOPLEFT", tabs[i - 1], "TOPRIGHT", -8, 0) end
     b:SetScript("OnClick", function() selectTab(this:GetID()); if PlaySound then PlaySound("igCharacterInfoTab") end end)
@@ -156,9 +177,12 @@ function UI.show(i, fromMailbox)
   create()
   if not frame:IsShown() then openedByMailbox = fromMailbox and true or false end
   local c = db()
+  if c and c.ui and c.ui.tab and c.ui.tabRev ~= 2 then c.ui.tab = OLD_TAB[c.ui.tab] or 1 end
+  if c then c.ui = c.ui or {}; c.ui.tabRev = 2 end
   i = tonumber(i) or (c and c.ui and c.ui.tab) or active or 1
   if i < 1 or i > NUM_TABS then i = 1 end
   frame:Show()
+  updateTabs()
   selectTab(i)
 end
 
@@ -169,13 +193,14 @@ function UI.closeFromMailbox()
   openedByMailbox = false
 end
 function UI.toggle() if frame and frame:IsShown() then frame:Hide() else UI.show() end end
--- puts the main window back to its default place and the scale to 1.0 (forgets the saved position); also centers the options window
+-- puts the main window back to its default place and the scale to 1.0 (forgets the saved position)
 function UI.resetWindow()
   local c = db()
   if c and c.ui then c.ui.x = nil; c.ui.y = nil; c.ui.scale = nil end
   if frame then restorePos() end
   if EGM.Options and EGM.Options.applyScale then EGM.Options.applyScale() end
-  if EGM.Options and EGM.Options.center then EGM.Options.center() end
+  if UI.Edit then UI.Edit.applyScale() end
+  if UI.Block then UI.Block.applyScale() end
 end
 function UI.isShown() return frame and frame:IsShown() end
 function UI.active() return active end
@@ -193,10 +218,13 @@ function UI.setScale(s)
     end
   end
   if EGM.Options and EGM.Options.applyScale then EGM.Options.applyScale() end
+  if UI.Edit then UI.Edit.applyScale() end
+  if UI.Block then UI.Block.applyScale() end
   return s
 end
 
 local function refresh()
+  if frame and frame:IsShown() then updateTabs() end
   if frame and frame:IsShown() and defs[active] and defs[active].refresh then defs[active].refresh() end
 end
 EGM.On("STATE", refresh); EGM.On("ROSTER", refresh); EGM.On("BAGS", refresh); EGM.On("INBOX", refresh); EGM.On("SEND", refresh)

@@ -15,6 +15,19 @@ local function place(angleDeg)
   button:SetPoint("CENTER", Minimap, "CENTER", math.cos(rad) * radius, math.sin(rad) * radius)
 end
 
+-- what waits for this char: offers and claims to answer, agreed orders and jobs to deliver, materials to send
+function M.waiting()
+  local t = EGM.Orders and EGM.Orders.todo and EGM.Orders.todo() or {}
+  return t.offers or 0, t.deliver or 0, t.mats or 0
+end
+
+function M.addWaiting(tip)
+  local offers, deliver, mats = M.waiting()
+  if offers > 0 then tip:AddLine(offers .. (offers == 1 and " offer waiting for your answer" or " offers waiting for your answer"), 1, 0.82, 0) end
+  if deliver > 0 then tip:AddLine(deliver .. (deliver == 1 and " order to deliver for you" or " orders to deliver for you"), 0.4, 1, 0.4) end
+  if mats > 0 then tip:AddLine(mats .. (mats == 1 and " crafting request needs your materials" or " crafting requests need your materials"), 1, 0.82, 0) end
+end
+
 local function build()
   if button then return end
   local btn = CreateFrame("Button", "EGMMinimapButton", Minimap)
@@ -61,6 +74,7 @@ local function build()
     GameTooltip:AddLine("Left click: open / close", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Right click: options", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Drag: move around the minimap", 0.8, 0.8, 0.8)
+    M.addWaiting(GameTooltip)
     GameTooltip:Show()
   end)
   btn:SetScript("OnLeave", function() GameTooltip:Hide() end)

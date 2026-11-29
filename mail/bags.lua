@@ -75,10 +75,59 @@ function B.freeSlot()
   return nil
 end
 
+-- every unit in bags 0-4, soulbound and locked ones too: what the char owns (supplies, notices)
+function B.countAll(item)
+  item = tonumber(item)
+  if not item then return 0 end
+  local total = 0
+  for bag = 0, 4 do
+    local n = GetContainerNumSlots(bag) or 0
+    for slot = 1, n do
+      local link = GetContainerItemLink(bag, slot)
+      if link and idFromLink(link) == item then
+        local _, count = EGM.Util.real("GetContainerItemInfo")(bag, slot)
+        total = total + (count or 0)
+      end
+    end
+  end
+  return total
+end
+
+-- bank: counted while the bank is open (bank slots -1 and bank bags 5-10), kept per char. bankCount -> units, time of the count
+local bankOpen = false
+function B.scanBank()
+  local items = {}
+  local bags = { -1, 5, 6, 7, 8, 9, 10 }
+  for i = 1, table.getn(bags) do
+    local n = GetContainerNumSlots(bags[i]) or 0
+    for slot = 1, n do
+      local id = idFromLink(GetContainerItemLink(bags[i], slot))
+      if id then
+        local _, count = EGM.Util.real("GetContainerItemInfo")(bags[i], slot)
+        items[id] = (items[id] or 0) + (count or 0)
+      end
+    end
+  end
+  local c = EGM.DB and EGM.DB.char
+  if c then c.bank = { items = items, at = time() } end
+end
+function B.bankCount(item)
+  local c = EGM.DB and EGM.DB.char
+  local b = c and c.bank
+  if not b or not b.items then return 0, nil end
+  return b.items[tonumber(item) or 0] or 0, b.at
+end
+
 if CreateFrame then
   local f = CreateFrame("Frame", "EGMBagsFrame")
   f:RegisterEvent("BAG_UPDATE")
+  f:RegisterEvent("BANKFRAME_OPENED")
+  f:RegisterEvent("BANKFRAME_CLOSED")
+  f:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
   f:SetScript("OnEvent", function()
-    if EGM.Fire then EGM.Fire("BAGS") end
+    if event == "BANKFRAME_OPENED" then bankOpen = true; pcall(B.scanBank); return end
+    if event == "BANKFRAME_CLOSED" then bankOpen = false; return end
+    if bankOpen then pcall(B.scanBank) end
+    if event == "BAG_UPDATE" and EGM.Fire then EGM.Fire("BAGS") end
   end)
 end

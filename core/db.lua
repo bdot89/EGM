@@ -3,12 +3,13 @@ EGM = EGM or {}
 local DB = {}
 EGM.DB = DB
 
-local CHAR_DEFAULTS = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, tooltip = true, confirmDeliver = true }
+local CHAR_DEFAULTS = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, tooltip = true, confirmDeliver = true,
+  notifyDeliverable = true, notifyTrade = true, notifySound = true, helpTips = true, statTips = false }
 DB.defaults = CHAR_DEFAULTS
 
 -- usable before VARIABLES_LOADED (tests, early calls); init() swaps in the saved tables
-DB.realm = { events = {}, items = {}, guilds = {} }
-DB.char = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, last = {}, drafts = {} }
+DB.realm = { events = {}, items = {}, guilds = {}, kits = {} }
+DB.char = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, last = {}, drafts = {}, notified = {}, recipes = {}, paying = {} }
 
 -- The journal is per realm AND guild: EGM_DB is account-wide, so chars of one account in different guilds (or
 -- without one) must not share orders (2026-11-06: a guildless alt showed up in a guilded char's browse).
@@ -60,19 +61,28 @@ function DB.init()
   local r = EGM_DB[realm]
   r.items = r.items or {}
   r.guilds = r.guilds or {}
+  r.kits = r.kits or {}
+  r.chars = nil -- registry of a withdrawn test build (2026-11-29, never released)
   DB.realm = r
   bucketGuild = nil
   bucket = { events = {} }
 
   EGM_CharDB = EGM_CharDB or {}
   local c = EGM_CharDB
+  c.linkAlts = nil -- option of a withdrawn test build (2026-11-29, never released)
   -- 0.1.7: the window no longer opens by itself at the mailbox. Chars saved by an older version hold the old default
   -- (on); switch it off once, after that the player's choice in the options stays.
   if not c.rev or c.rev < 1 then c.openAtMailbox = false; c.rev = 1 end
   for k, v in pairs(CHAR_DEFAULTS) do if c[k] == nil then c[k] = v end end
   c.last = c.last or {}
   c.drafts = c.drafts or {}
+  c.notified = c.notified or {}
+  c.recipes = c.recipes or {}
+  c.own = c.own or {}
+  c.paying = c.paying or {}
+  c.ownSince = c.ownSince or ((EGM.Util and EGM.Util.now and EGM.Util.now()) or time()) -- own entries are tracked from here
   DB.char = c
+  if EGM.Notify and EGM.Notify.prune then EGM.Notify.prune() end
 
   if not DB.switch() and EGM.Journal and EGM.Journal.load then EGM.Journal.load() end
 end

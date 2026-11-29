@@ -83,7 +83,15 @@ end
 local function finish()
   local s = q
   phase = nil; cur = nil; timer = 0
-  if s then
+  if s and s.kind == "mats" then
+    -- announced once everything went out; a stopped series keeps the rest as a draft (matsDrafts) for Send Materials
+    if not status.err and EGM.Journal and EGM.Journal.emit then
+      EGM.Journal.emit("MATS_SENT", { oid = s.oid, to = s.buyer, n = s.sentMails + (s.before or 0) })
+    end
+    if not status.err and s.sentMails > 0 then
+      whisper(string.format("[GuildMarket] Sent the materials for Order #%s (%d mail%s).", short(s.oid), s.sentMails, s.sentMails == 1 and "" or "s"))
+    end
+  elseif s then
     if not status.err and s.sentMails > 0 then
       whisper(string.format("[GuildMarket] Sent %dx %s via %d C.O.D. mail%s for Order #%s (%s total).",
         s.sentQty, s.name, s.sentMails, s.sentMails == 1 and "" or "s", short(s.oid), mp(s.sentCod)))
@@ -97,6 +105,16 @@ local function finish()
 end
 
 -- stop the series. uncertain = the current mail may or may not have gone out (not in the draft, no SHIP_FAILED)
+-- what is still to send of a stopped materials series: the rest of the current material and all later ones
+local function saveMatsDraft(rest)
+  local c = char()
+  c.matsDrafts = c.matsDrafts or {}
+  local left = {}
+  if rest > 0 then table.insert(left, { item = q.mats[q.mi].item, count = rest }) end
+  for i = q.mi + 1, table.getn(q.mats) do table.insert(left, { item = q.mats[i].item, count = q.mats[i].count }) end
+  if table.getn(left) > 0 then c.matsDrafts[q.oid] = { mats = left, sent = q.sentMails + (q.before or 0), at = time() } else c.matsDrafts[q.oid] = nil end
+end
+
 local function stop(err, uncertain, emitFail)
   local rest = q.remaining
   if uncertain and cur then rest = rest - cur.qty end
@@ -106,24 +124,16 @@ local function stop(err, uncertain, emitFail)
     EGM.Util.real("ClickSendMailItemButton")()
     if ClearCursor then ClearCursor() end
   end
-  saveDraft(q.oid, rest)
-  if emitFail and cur and EGM.Journal and EGM.Journal.emit then
+  if q.kind ~= "mats" then saveDraft(q.oid, rest) else saveMatsDraft(rest) end
+  if emitFail and cur and q.kind ~= "mats" and EGM.Journal and EGM.Journal.emit then
     EGM.Journal.emit("SHIP_FAILED", { sid = cur.sid, oid = q.oid, why = err })
   end
   finish()
 end
 
--- choose the stack for the next mail; returns mail table or nil, err
-local function prepare()
-  local o = EGM.Orders.get(q.oid)
-  if not o then return nil, "Order not found" end
-  if o.buyer == player() then return nil, "Cannot deliver to your own order" end
-  if o.state ~= "open" then return nil, "Order is " .. tostring(o.state) end
-  if q.remaining > o.open then return nil, "Order changed (only " .. o.open .. " open)" end
-  local want = q.remaining
-  local size = stackSize(o)
-  if want > size then want = size end
-  local stacks, bound = EGM.Bags.stacks(o.item)
+-- pick the bag stack for one mail of up to want units: exact stack, else split a bigger one, else the biggest as is
+local function pickStack(item, name, want)
+  local stacks, bound = EGM.Bags.stacks(item)
   local exact, bigger, biggest
   for i = 1, table.getn(stacks) do
     local s = stacks[i]
@@ -134,7 +144,7 @@ local function prepare()
     end
     if not biggest or s.count > biggest.count then biggest = s end
   end
-  local m = { qty = want, item = o.item, name = o.name }
+  local m = { qty = want, item = item, name = name }
   m.sid = (EGM.Util.newId and EGM.Util.newId()) or tostring(time())
   if exact then
     m.bag, m.slot = exact.bag, exact.slot
@@ -152,6 +162,49 @@ local function prepare()
   else
     return nil, "Item not in bags"
   end
+  return m
+end
+
+-- a reserved order (listing purchase / accepted offer) is delivered only by its seller
+local function reservedFor(o)
+  if o.seller and o.seller ~= player() then return "Reserved for " .. o.seller end
+  -- the buyer sends the materials: only the crafter whose claim was accepted delivers (then the order is reserved for that crafter)
+  if o.mats and not o.seller then return "Claim it first: the buyer sends the materials" end
+  return nil
+end
+
+-- crafting materials: the next stack of the current material (plain mail, no C.O.D.)
+local spoofed -- defined before M.deliver
+local function prepareMats()
+  local mat = q.mats[q.mi]
+  local info = EGM.Util.itemInfo(mat.item)
+  local name = (info and info.name) or ("Item " .. mat.item)
+  -- no cap by stack size: a bag stack is never bigger than the item's stack size, and the size may be unknown here
+  local m, err = pickStack(mat.item, name, q.remaining)
+  if not m then return nil, err .. " (" .. name .. ")" end
+  m.cod = 0
+  return m
+end
+
+-- choose the stack for the next mail; returns mail table or nil, err
+local function prepare()
+  if q.kind == "mats" then return prepareMats() end
+  local o = EGM.Orders.get(q.oid)
+  if not o then return nil, "Order not found" end
+  if o.buyer == player() then return nil, "Cannot deliver to your own order" end
+  local r = reservedFor(o)
+  if r then return nil, r end
+  if o.state ~= "open" then return nil, "Order is " .. tostring(o.state) end
+  -- what was asked and started: an order that changed on the way (a forged copy replaced by another one) is not served
+  if o.price ~= q.price or o.item ~= q.item or o.buyer ~= q.buyer then return nil, "Order changed (price, item or buyer)" end
+  if q.remaining > o.open then return nil, "Order changed (only " .. o.open .. " open)" end
+  local sp = spoofed(o)
+  if sp then return nil, sp end
+  local want = q.remaining
+  local size = stackSize(o)
+  if want > size then want = size end
+  local m, err = pickStack(o.item, o.name, want)
+  if not m then return nil, err end
   m.cod = EGM.Util.stackCOD(m.qty, o.price)
   if not m.cod then return nil, COD_ERROR end
   return m
@@ -161,8 +214,15 @@ end
 -- "attach") until GetSendMailItem() reports it before setting C.O.D. and sending (2026-11-05: "Could not attach item")
 local function sendNow()
   SetSendMailCOD(cur.cod)
-  local subject = "EGM " .. q.oid .. "/" .. cur.sid .. " " .. cur.qty .. "x " .. cur.name
   phase = "await"; timer = 0
+  -- a reload or crash from here on: this mail may be out, so what a retry would send leaves it out (like the timeout)
+  if q.kind == "mats" then saveMatsDraft(q.remaining - cur.qty) else saveDraft(q.oid, q.remaining - cur.qty) end
+  if q.kind == "mats" then
+    -- no "<oid>/<sid>": never read as a C.O.D. delivery (parseSubject needs the slash)
+    SendMail(q.buyer, "EGM mats " .. q.oid .. " " .. cur.qty .. "x " .. cur.name, "ErrorGuildMarket crafting materials")
+    return
+  end
+  local subject = "EGM " .. q.oid .. "/" .. cur.sid .. " " .. cur.qty .. "x " .. cur.name
   SendMail(q.buyer, subject, "ErrorGuildMarket C.O.D. delivery")
 end
 
@@ -192,6 +252,9 @@ local function attachAndSend()
 end
 
 local function nextMail()
+  if q.kind == "mats" then
+    while q.remaining <= 0 and q.mi < table.getn(q.mats) do q.mi = q.mi + 1; q.remaining = q.mats[q.mi].count end
+  end
   if q.remaining <= 0 then finish() return end
   local m, err = prepare()
   if not m then
@@ -217,6 +280,12 @@ local function sendDone()
   q.sentMails = q.sentMails + 1
   status.sent = status.sent + 1
   if status.sent > status.total then status.total = status.sent end
+  if q.kind == "mats" then
+    cur = nil
+    fire("SEND")
+    if q.remaining > 0 or q.mi < table.getn(q.mats) then phase = "gap"; timer = 0 else finish() end
+    return
+  end
   if EGM.Journal and EGM.Journal.emit then
     EGM.Journal.emit("SHIP_SENT", { sid = cur.sid, oid = q.oid, seller = player(), buyer = q.buyer,
       item = cur.item, qty = cur.qty, cod = cur.cod })
@@ -252,6 +321,19 @@ local function failure(text)
   stop(err, false, true)
 end
 
+-- the order's item name is the buyer's text: an expensive item ordered under a cheap item's name must not be sent at the
+-- cheap price (security review 2026-11-29). Checked against this client's own name for the item id.
+spoofed = function(o)
+  local named = o.spoofedName or o.name
+  local real = GetItemInfo and GetItemInfo(o.item)
+  if type(real) ~= "string" or real == "" then real = o.spoofedName and o.name or nil end
+  if real and named and string.lower(real) ~= string.lower(named) then
+    return "This order names the item \"" .. named .. "\", but it is " .. real .. ". Not delivered."
+  end
+  return nil
+end
+M.spoofed = spoofed
+
 function M.deliver(oid, qty)
   if q then return nil, "Already sending" end
   if not open then return nil, "Open a mailbox first" end
@@ -263,6 +345,10 @@ function M.deliver(oid, qty)
   if err then return nil, err end
   if table.getn(plan) == 0 then return nil, "Invalid quantity or price" end
   if o.buyer == player() then return nil, "Cannot deliver to your own order" end
+  local r = reservedFor(o)
+  if r then return nil, r end
+  local sp = spoofed(o)
+  if sp then return nil, sp end
   if o.state ~= "open" then return nil, "Order is " .. tostring(o.state) end
   if qty > o.open then return nil, "Only " .. o.open .. " still open" end
   if EGM.Bags.count(o.item) < qty then
@@ -270,10 +356,70 @@ function M.deliver(oid, qty)
     if (bound or 0) > 0 then return nil, "Not enough in bags (soulbound copies cannot be mailed)" end
     return nil, "Not enough in bags"
   end
-  q = { oid = oid, buyer = o.buyer, name = o.name, remaining = qty, sentQty = 0, sentCod = 0, sentMails = 0 }
+  q = { kind = "cod", oid = oid, buyer = o.buyer, item = o.item, price = o.price, name = o.name, remaining = qty, sentQty = 0, sentCod = 0, sentMails = 0 }
   status = { oid = oid, sent = 0, total = math.ceil(qty / stackSize(o)), err = nil }
   local c = char()
   if c.drafts then c.drafts[oid] = nil end
+  phase = "gap"; timer = 0
+  fire("SEND")
+  return true
+end
+
+-- the rest of a stopped materials series, or nil
+function M.matsDraft(oid) local d = char().matsDrafts and char().matsDrafts[oid]; return d end
+
+-- crafting order where the buyer sends the materials: mail them (plain mails, one stack each) to the crafter it is
+-- reserved for. matsPlan returns {item, name, count, have, mails} per material, and a reason when something is missing.
+-- mails needed for count units from the current bag stacks (biggest first, the last one split); at least 1
+local function mailsFor(item, count)
+  local st = EGM.Bags.stacks(item)
+  local sizes = {}
+  for i = 1, table.getn(st) do sizes[i] = st[i].count end
+  table.sort(sizes, function(a, b) return a > b end)
+  local n, rest = 0, count
+  for i = 1, table.getn(sizes) do
+    if rest <= 0 then break end
+    n = n + 1; rest = rest - sizes[i]
+  end
+  return math.max(1, n)
+end
+
+function M.matsPlan(oid)
+  local o = EGM.Orders and EGM.Orders.get and EGM.Orders.get(oid)
+  if not o then return nil, "Order not found" end
+  local d = char().matsDrafts and char().matsDrafts[oid]
+  local mats = (d and d.mats) or (EGM.Orders.materials and EGM.Orders.materials(o))
+  if not mats then return nil, "The crafter's offer has no material list" end
+  local out, err = {}, nil
+  for i = 1, table.getn(mats) do
+    local info = EGM.Util.itemInfo(mats[i].item)
+    local have = EGM.Bags.count(mats[i].item)
+    local name = (info and info.name) or ("Item " .. mats[i].item)
+    table.insert(out, { item = mats[i].item, name = name, count = mats[i].count, have = have, mails = mailsFor(mats[i].item, mats[i].count) })
+    if have < mats[i].count and not err then err = "Not enough " .. name .. " in bags (" .. have .. "/" .. mats[i].count .. ")" end
+  end
+  return out, err
+end
+
+function M.sendMats(oid)
+  if q then return nil, "Already sending" end
+  if not open then return nil, "Open a mailbox first" end
+  local o = EGM.Orders and EGM.Orders.get and EGM.Orders.get(oid)
+  if not o then return nil, "Order not found" end
+  if o.buyer ~= player() then return nil, "Only the buyer sends the materials" end
+  if not (o.mats and o.seller) then return nil, "No crafter has this order yet" end
+  if o.matsSent then return nil, "Materials already sent" end
+  if o.state ~= "open" and o.state ~= "transit" then return nil, "Order is " .. tostring(o.state) end
+  local plan, err = M.matsPlan(oid)
+  if not plan then return nil, err end
+  if err then return nil, err end
+  local mats, mails = {}, 0
+  for i = 1, table.getn(plan) do table.insert(mats, { item = plan[i].item, count = plan[i].count }); mails = mails + plan[i].mails end
+  local d = char().matsDrafts and char().matsDrafts[oid]
+  q = { kind = "mats", oid = oid, buyer = o.seller, name = o.name, mats = mats, mi = 1, remaining = mats[1].count,
+    sentQty = 0, sentCod = 0, sentMails = 0, before = d and d.sent or 0 }
+  if char().matsDrafts then char().matsDrafts[oid] = nil end
+  status = { oid = oid, sent = 0, total = mails, err = nil, kind = "mats" }
   phase = "gap"; timer = 0
   fire("SEND")
   return true
