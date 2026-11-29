@@ -55,14 +55,30 @@ function S.boxPrice()
   return p
 end
 
+-- the name that stands in the box and is not saved yet, or nil. A click on a button, a row or a bag item leaves the focus in the
+-- box (1.12), so nothing tells that the typing is over: whatever is done next with the kit saves the name too.
+function S.typedName()
+  local t = W.name and trim(W.name:GetText()) or ""
+  if t == "" or t == st.sel or st.nameFor ~= st.sel then return nil end
+  return t
+end
+-- saves it; returns nil, err when it cannot be (taken, too long)
+function S.saveName()
+  local t = currentKit() and S.typedName()
+  if not t then return true end
+  return S.rename(t)
+end
+
 -- saves a changed copy of the current kit (newName given = rename); keeps the selection through the KITS refresh
 function S.commit(kit, old)
+  local t = kit.name == old and old == st.sel and S.typedName()
+  if t and not EGM.Kits.get(t) and string.len(t) <= EGM.Kits.MAX_NAME then kit.name = t end
   local prev, prevShown = st.sel, st.shownSel
   st.sel, st.shownSel = trim(kit.name), trim(kit.name)
   local k, err = EGM.Kits.save(kit, old)
   if not k then
     st.sel, st.shownSel = prev, prevShown
-    st.nameFor = nil
+    st.nameFor = false
     S.setStatus(err, "error")
     S.update()
     return nil, err
@@ -87,7 +103,7 @@ end
 function S.select(name)
   if not (EGM.Kits and EGM.Kits.get(name)) then return false end
   st.sel = trim(name)
-  st.shownSel, st.nameFor, st.item = st.sel, nil, nil
+  st.shownSel, st.nameFor, st.item = st.sel, false, nil
   if W.qty then W.qty:SetText(""); S.setPriceBoxes(nil) end
   S.setStatus("", nil)
   S.update()
@@ -105,8 +121,33 @@ function S.newKit(name)
   local k, err = EGM.Kits.save({ name = name, hours = 48, bank = false, items = {} })
   if not k then S.setStatus(err, "error"); S.update(); return nil, err end
   S.select(k.name)
-  S.setStatus("Kit created. Rename it in the name box, then add items.", "ok")
+  S.setStatus("Kit created. Type its name on the left and press Enter or Rename, then add items.", "ok")
   return k
+end
+
+-- the button: a typed name belongs to the selected kit. One that is still empty was just started, so that was all; without a kit
+-- the name is the new kit's.
+function S.newClick()
+  if not currentKit() then return S.newKit(S.typedName()) end
+  local typed = S.typedName()
+  if typed then
+    local k, err = S.rename(typed)
+    if not k then return nil, err end
+    if table.getn(k.items) == 0 then return k end
+  end
+  return S.newKit("")
+end
+
+function S.renameClick()
+  if not currentKit() then return end
+  local typed = S.typedName()
+  if typed then
+    if S.rename(typed) then W.name:ClearFocus() end
+    return
+  end
+  W.name:SetText(st.sel); st.nameFor = st.sel
+  W.name:SetFocus(); W.name:HighlightText()
+  S.setStatus("Type the new name, then press Enter or Rename.", "ok")
 end
 
 function S.rename(newName)
@@ -125,7 +166,7 @@ function S.deleteKit(name)
   name = trim(name or st.sel)
   local ok, err = EGM.Kits.delete(name)
   if not ok then S.setStatus(err, "error"); S.update(); return nil, err end
-  if st.sel == name then st.sel, st.shownSel, st.item, st.nameFor = nil, nil, nil, nil end
+  if st.sel == name then st.sel, st.shownSel, st.item, st.nameFor = nil, nil, nil, false end
   S.setStatus("Kit " .. name .. " deleted.", "ok")
   S.update()
   return true
@@ -305,6 +346,7 @@ end
 
 function S.restockClick()
   if K.blockClick(W.restock, S.updateRestock) then return end
+  S.saveName()
   local kit = currentKit()
   if not kit then return end
   local plan = EGM.Kits.plan(kit)
@@ -333,7 +375,7 @@ function S.updateKits()
   st.kits = kits
   if st.sel and not EGM.Kits.get(st.sel) then st.sel = nil end
   if not st.sel and kits[1] then st.sel = kits[1].name end
-  if st.sel ~= st.shownSel then st.shownSel, st.nameFor, st.item = st.sel, nil, nil end
+  if st.sel ~= st.shownSel then st.shownSel, st.nameFor, st.item = st.sel, false, nil end
   FauxScrollFrame_Update(W.kscroll, table.getn(kits), KROWS, K_H)
   local off = FauxScrollFrame_GetOffset(W.kscroll)
   for i = 1, KROWS do
@@ -361,7 +403,7 @@ local function fillRow(r, e, kit)
   end
   r.cells[3]:SetText(have)
   r.cells[4]:SetText(e.ordered > 0 and (BLUE .. e.ordered .. "|r") or (GREY .. "0|r"))
-  r.cells[5]:SetText(e.need > 0 and (YELLOW .. e.need .. "|r") or (GREEN .. "0|r"))
+  r.cells[5]:SetText(e.need > 0 and (YELLOW .. e.need .. "|r") or ((e.bags + e.bank < e.want and BLUE or GREEN) .. "0|r"))
   if not e.price then r.cells[6]:SetText(RED .. "no price|r")
   elseif e.src == "kit" then r.cells[6]:SetText(EGM.Util.money(e.price))
   else r.cells[6]:SetText(GREY .. EGM.Util.moneyPlain(e.price) .. " (" .. (e.src == "ah" and "AH" or "last") .. ")|r") end
@@ -410,13 +452,24 @@ function S.updateTable()
     elseif e then fillRow(r, e, kit)
     else r.item, r.res = nil, nil; r:Hide() end
   end
-  if searching and table.getn(st.results) == 0 then
+  if searching and table.getn(st.results) > 0 then W.empty:SetText("")
+  elseif searching then
     W.empty:SetText(GREY .. (EGM.ItemSearch and EGM.ItemSearch.available() and "No tradeable item matches." or "Item list missing.") .. "|r")
   elseif not kit then
     W.empty:SetText(GREY .. "No kit yet. Click New Kit on the left.|r")
   elseif table.getn(kit.items) == 0 then
     W.empty:SetText(GREY .. "This kit is empty. Type an item name into Add Item below, or shift-click an item in your bags.|r")
   else W.empty:SetText("") end
+end
+
+-- rows that lack something which is already ordered
+function S.waiting(p)
+  local n = 0
+  for i = 1, table.getn(p.rows) do
+    local r = p.rows[i]
+    if r.need == 0 and r.bags + r.bank < r.want then n = n + 1 end
+  end
+  return n
 end
 
 function S.updateSide()
@@ -447,9 +500,11 @@ function S.updateSide()
   K.setBtn(W.add, aw == nil, aw)
   local p = st.plan
   if p then
-    local need, noPrice = 0, p.missing
+    local need, noPrice, wait = 0, p.missing, S.waiting(p)
     for k = 1, table.getn(p.rows) do if p.rows[k].need > 0 then need = need + 1 end end
-    if need == 0 then W.summary:SetText(GREEN .. "Fully stocked.|r " .. GREY .. "Nothing to order.|r")
+    if table.getn(p.rows) == 0 then W.summary:SetText("")
+    elseif need == 0 and wait > 0 then W.summary:SetText(BLUE .. wait .. "|r" .. (wait == 1 and " item is" or " items are") .. " ordered and not here yet. " .. GREY .. "Nothing more to order.|r")
+    elseif need == 0 then W.summary:SetText(GREEN .. "Fully stocked.|r " .. GREY .. "Nothing to order.|r")
     else
       W.summary:SetText(YELLOW .. need .. "|r of " .. table.getn(p.rows) .. " items missing, orders cost " .. EGM.Util.money(p.total) ..
         (noPrice > 0 and ("  " .. RED .. noPrice .. " without price|r") or ""))
@@ -489,7 +544,9 @@ function S.restockState()
     if r.need > 0 then need = need + 1; if r.price then orderable = orderable + 1 end end
   end
   if why then return why, orderable end
-  if need == 0 then return "Nothing is missing: you carry what the kit wants.", 0 end
+  if table.getn(p.rows) == 0 then return "Add items to this kit first.", 0 end
+  if need == 0 and S.waiting(p) > 0 then return "Nothing to order: what you do not have is already ordered.", 0 end
+  if need == 0 then return "Nothing is missing: you have what the kit wants.", 0 end
   if orderable == 0 then return "Set a price for the missing items first (select an item, enter a price, Apply).", 0 end
   return nil, orderable
 end
@@ -501,6 +558,7 @@ function S.updateRestock()
   K.setBtn(W.restock, reason == nil, reason)
   K.blockBtn(W.restock, "Restock", EGM.Budget.blocked(), "Blocked: Why?")
   K.setBtn(W.del, currentKit() ~= nil, "Select a kit first.")
+  K.setBtn(W.ren, currentKit() ~= nil, "Select a kit first.")
   if reason then
     W.hint:SetText(YELLOW .. reason .. "|r")
   else
@@ -596,7 +654,10 @@ function S.buildKitList()
     b:GetHighlightTexture():SetTexCoord(0, 1, 0, 0.578125)
     b.label = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     b.label:SetPoint("LEFT", b, "LEFT", 4, 0); b.label:SetWidth(162); b.label:SetHeight(14); b.label:SetJustifyH("LEFT")
-    b:SetScript("OnClick", function() if this.kit then S.select(this.kit) end end)
+    b:SetScript("OnClick", function()
+      local to = this.kit
+      if to and (to == st.sel or S.saveName()) then S.select(to) end
+    end)
     b:Hide()
     W.krows[i] = b
   end
@@ -606,19 +667,25 @@ function S.buildKitList()
   W.kscroll:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(K_H, S.updateKits) end)
   -- New Kit sits in the form button's slot of the art, Delete acts on the selected kit and stays under the list
   W.newBtn = K.formButton("EGMSuppliesNewButton", f, "New Kit", { title = "New Kit", help = "Starts an empty kit. Give it a name, then add the items and amounts you want to carry." },
-    function() S.newKit(""); W.name:SetFocus(); W.name:HighlightText() end)
+    function()
+      local _, err = S.newClick()
+      if not err then W.name:SetFocus(); W.name:HighlightText() end
+    end)
+  W.ren = K.button("EGMSuppliesRenameButton", f, 88, "Rename", { title = "Rename", help = "Gives the selected kit the name in the box below. Nothing typed yet: marks the name, so that you can type over it." }, S.renameClick)
+  W.ren:SetPoint("TOPLEFT", f, "TOPLEFT", 28, -196)
   W.del = K.button("EGMSuppliesDeleteButton", f, 88, "Delete", { title = "Delete", help = "Deletes the selected kit. Asks first; orders already placed stay." }, S.deleteClick)
   W.del:SetPoint("TOPLEFT", f, "TOPLEFT", 120, -196)
   label(28, -224, "Kit Name")
   W.name = box("EGMSuppliesName", 168, 34, -238, false)
+  if W.name.SetMaxLetters then W.name:SetMaxLetters(EGM.Kits.MAX_NAME) end
   local function commitName()
-    local t = trim(this:GetText())
-    if t == "" or t == st.sel then st.nameFor = nil; S.update(); return end
-    S.rename(t)
+    if not currentKit() then return end -- the first kit: New Kit takes it
+    if S.typedName() then S.rename(S.typedName()) else st.nameFor = false; S.update() end
   end
   W.name:SetScript("OnEnterPressed", function() commitName(); this:ClearFocus() end)
   W.name:SetScript("OnEditFocusLost", commitName)
-  W.name:SetScript("OnEscapePressed", function() st.nameFor = nil; this:ClearFocus(); S.update() end)
+  f:SetScript("OnHide", function() S.saveName() end)
+  W.name:SetScript("OnEscapePressed", function() st.nameFor = false; this:ClearFocus(); S.update() end)
 end
 
 function S.buildSettings()

@@ -2,7 +2,7 @@
 ## Title: ErrorGuildMarket
 ## Notes: Guild buy orders, sell offers, crafting orders and supply kits with C.O.D. delivery
 ## Author: ShempError
-## Version: 0.2.0
+## Version: 0.2.1
 ## SavedVariables: EGM_DB
 ## SavedVariablesPerCharacter: EGM_CharDB
 data\items.lua

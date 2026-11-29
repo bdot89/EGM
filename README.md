@@ -18,7 +18,13 @@ Every tab and every workflow step by step, with pictures.
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
-## What's new in 0.2.0 · 2026-11-29
+## What's new in 0.2.1 · 2026-11-29
+
+- **Supplies: the kit name is kept.** A typed name was only saved with Enter; clicking New Kit replaced it with "New Kit 2". Now whatever you do next saves it, and there is a **Rename** button.
+- **Supplies: goods that are only ordered are no longer called "Fully stocked"**; the line says how many items are ordered and not here yet.
+- The hint of an empty kit no longer lies over the search results.
+
+## New in 0.2.0 · 2026-11-29
 
 <table>
   <tr>

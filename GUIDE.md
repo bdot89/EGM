@@ -1,6 +1,6 @@
 # ErrorGuildMarket - Guide
 
-How to use ErrorGuildMarket 0.2.0, step by step. The numbers in the pictures are explained below them. All names, orders and prices in the pictures are made up.
+How to use ErrorGuildMarket 0.2.1, step by step. The numbers in the pictures are explained below them. All names, orders and prices in the pictures are made up.
 
 **Contents**
 
@@ -203,7 +203,7 @@ Under **Supplies** you save kits, for example everything for a raid night.
 
 <img src="screenshots/guide/kit-1-table.jpg" width="780" alt="A kit">
 
-*Missing* **(1)** is what you want, minus what is in your bags (and bank, if you tick *Count bank too*), minus what you already ordered. **Restock** orders exactly that, after you confirmed **(2)**:
+*Missing* **(1)** is what you want, minus what is in your bags (and bank, if you tick *Count bank too*), minus what you already ordered; a blue 0 means that it is ordered and not here yet. **Restock** orders exactly that, after you confirmed **(2)**:
 
 <img src="screenshots/guide/kit-2-ask.jpg" width="420" alt="Confirm the restock">
 
@@ -310,7 +310,7 @@ Letting a mail expire, returning a mail that does not match, or sending back a d
 <img src="screenshots/guide/ref-supplies.jpg" width="100%" alt="Supplies with numbers">
 
 1. Your kits.
-2. The kit's name.
+2. The kit's name. Type another one and press **Rename** or Enter. **Delete** removes the kit; orders already placed stay.
 3. How long its orders stay open.
 4. Also count what is in the bank (as seen the last time you opened it).
 5. New kit.
@@ -414,6 +414,8 @@ Those are search results. Pick one, or empty the box **(1)**, and your list is b
 <img src="screenshots/guide/faq-mailopt.jpg" width="440" alt="Mailbox options">
 
 That is off by default: **Options**, *Open this window with the mailbox* **(1)**. *Pay verified C.O.D. mails automatically* **(2)** pays them as soon as you open the mailbox, *without asking*; it is off by default too.
+
+**How do I change the price of an item in a kit?** Click the item, enter the unit price and press **Apply** or Enter. Left empty, it is automatic: your last price for it, else the Auction House price (aux).
 
 **The minimap button is gone.** `/egm` always opens the window; the button is switched on under **Options**.
 
