@@ -2,15 +2,17 @@
 
 Commands use the short form: `/egm`. The addon folder stays `EGM`, so updates keep your saved data.
 
-Guild buy orders with C.O.D. delivery for **TurtleWoW / OctoWoW (WoW 1.12.1, Vanilla)**.
+A market for your guild - buy, sell and craft with C.O.D. delivery - for **TurtleWoW / OctoWoW (WoW 1.12.1, Vanilla)**.
 
 A guild member posts what they want to buy and at which price; other members deliver it by mail as a
 C.O.D. and get paid on pickup. ErrorGuildMarket keeps the orders in sync between guildmates, sends the mails for
 you, and checks every incoming C.O.D. against the order before you pay. It takes no cut and no deposit. Standalone, no dependencies.
 
-<a href="screenshots/overview-0.2.0.png"><img src="screenshots/overview-0.2.0.png" alt="ErrorGuildMarket at a glance: what you can do, compared with the Auction House, and a trade in four steps" width="100%"></a>
+### [Read the guide](GUIDE.md) · [FAQ and common traps](GUIDE.md#faq-and-common-traps)
 
-**[Guide](GUIDE.md)** - every tab and every workflow step by step with pictures, plus a [FAQ with common traps](GUIDE.md#faq-and-common-traps).
+Every tab and every workflow step by step, with pictures.
+
+<a href="screenshots/overview-0.2.0.png"><img src="screenshots/overview-0.2.0.png" alt="ErrorGuildMarket at a glance: what you can do, compared with the Auction House, and a trade in four steps" width="100%"></a>
 
 > **Early test version.** ErrorGuildMarket is new, so use it at your own risk. It only works between members of the same
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
