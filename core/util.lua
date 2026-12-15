@@ -195,6 +195,26 @@ function U.itemInfo(id)
   return nil
 end
 
+-- AH category of an item: type, subType as the client names them ("Consumable", "Potion"); nil while the item is not in
+-- the client's cache. Once known it is kept in EGM_DB (realm.classes), so it shows next session without the cache.
+function U.itemClass(id)
+  id = tonumber(id)
+  if not id then return nil end
+  local realm = EGM.DB and EGM.DB.realm
+  local _, _, _, _, t, st = GetItemInfo(id)
+  if type(t) == "string" and t ~= "" then
+    if realm then
+      realm.classes = realm.classes or {}
+      local c = realm.classes[id]
+      if not c or c[1] ~= t or c[2] ~= st then realm.classes[id] = { t, st } end
+    end
+    return t, (type(st) == "string" and st ~= "") and st or nil
+  end
+  local c = realm and realm.classes and realm.classes[id]
+  if c then return c[1], c[2] end
+  return nil
+end
+
 -- item text in its quality colour (as the game's links); unknown quality leaves the text as it is
 U.QCOLOR = { [0] = "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }
 function U.qualityText(id, text)

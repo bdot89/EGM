@@ -11,7 +11,8 @@ EGM.UI.Browse = P
 local ROWS, ROW_H = 11, 17   -- under the list: the detail panel of the selected row, then the status line
 local B = {
   frame = nil, w = {}, list = nil,
-  filter = { item = "", buyer = "", onlineOnly = false, deliverableOnly = false, hideOwn = false, view = "all" },
+  filter = { item = "", buyer = "", onlineOnly = false, deliverableOnly = false, hideOwn = false, view = "all", cat = nil, sub = nil },
+  cats = { list = {}, open = {}, top = 0 }, -- AH categories in the left column: counted rows, expanded ones, scroll offset
   oid = nil, lid = nil,      -- the selected order or listing
   pinned = nil,              -- opened from another tab: stays selected even when the filter hides it
   incoming = nil,            -- selected mail (inbox index)
@@ -165,6 +166,55 @@ local function keep(e)
   if f.deliverableOnly and e.canRank < 10 then return false end
   return true
 end
+-- AH categories ----------------------------------------------------------------------------------------------------------
+-- the Auction House order; other types follow alphabetically, items the client does not know yet go to "Other"
+local CAT_ORDER = { "Weapon", "Armor", "Container", "Consumable", "Trade Goods", "Projectile", "Quiver", "Recipe", "Reagent", "Miscellaneous", "Quest" }
+local CAT_RANK = {}
+for i = 1, table.getn(CAT_ORDER) do CAT_RANK[CAT_ORDER[i]] = i end
+local OTHER = "Other"
+local function catOf(e)
+  if e.cat == nil then
+    local t, st = EGM.Util.itemClass(e.item)
+    e.cat, e.sub = t or OTHER, st or false
+  end
+  return e.cat, e.sub
+end
+local function inCategory(e)
+  local f = B.filter
+  if not f.cat then return true end
+  local c, s = catOf(e)
+  if c ~= f.cat then return false end
+  return not f.sub or s == f.sub
+end
+-- rows for the category list from the entries the other filters keep: { key, text, level, n }
+local function countCats(pool)
+  local tops, subs = {}, {}
+  for i = 1, table.getn(pool) do
+    local c, s = catOf(pool[i])
+    tops[c] = (tops[c] or 0) + 1
+    if s then subs[c] = subs[c] or {}; subs[c][s] = (subs[c][s] or 0) + 1 end
+  end
+  local names = {}
+  for c in pairs(tops) do table.insert(names, c) end
+  table.sort(names, function(a, b)
+    local ra, rb = CAT_RANK[a] or (a == OTHER and 999 or 100), CAT_RANK[b] or (b == OTHER and 999 or 100)
+    if ra ~= rb then return ra < rb end
+    return a < b
+  end)
+  local rows = { { key = "", text = "All categories", level = 0, n = table.getn(pool) } }
+  for i = 1, table.getn(names) do
+    local c = names[i]
+    table.insert(rows, { key = c, cat = c, text = c, level = 0, n = tops[c], hasSubs = subs[c] ~= nil })
+    if B.cats.open[c] and subs[c] then
+      local sn = {}
+      for s in pairs(subs[c]) do table.insert(sn, s) end
+      table.sort(sn)
+      for j = 1, table.getn(sn) do table.insert(rows, { key = c .. "\1" .. sn[j], cat = c, sub = sn[j], text = sn[j], level = 1, n = subs[c][sn[j]] }) end
+    end
+  end
+  return rows
+end
+
 local function collect()
   fresh()
   local out = {}
@@ -187,6 +237,11 @@ local function collect()
       end
     end
   end
+  -- the category counts come from what the other filters keep; then the chosen category narrows the list
+  B.cats.list = countCats(out)
+  local shown = {}
+  for i = 1, table.getn(out) do if inCategory(out[i]) then table.insert(shown, out[i]) end end
+  out = shown
   table.sort(out, function(a, b)
     if a.exp ~= b.exp then return a.exp < b.exp end
     return a.id < b.id
@@ -502,6 +557,9 @@ update = function()
   W.online.sync(); W.only.sync(); W.own.sync()
   B.orders = collect()
   B.mails = collectMails()
+  if W.cats then
+    if inc then W.cats:Hide() else W.cats:Show(); W.cats.fill() end
+  end
   if inc then
     if not selectedMail() then B.incoming = B.mails[1] and B.mails[1].id or nil end
     B.list.setHeads({ { nil, "Status" }, { nil, "Item" }, { nil, "From" }, { nil, "Online" }, { nil, "C.O.D." }, { nil, "Qty" }, { nil, "You can" }, { nil, "Order" } })
@@ -516,7 +574,7 @@ update = function()
     B.list.setHeads(nil)
     B.list.sel = B.lid or B.oid
     B.list.setData(B.orders)
-    local any = B.filter.item ~= "" or B.filter.buyer ~= "" or B.filter.onlineOnly or B.filter.deliverableOnly or B.filter.hideOwn
+    local any = B.filter.item ~= "" or B.filter.buyer ~= "" or B.filter.onlineOnly or B.filter.deliverableOnly or B.filter.hideOwn or B.filter.cat
     B.list.empty:SetText(table.getn(B.orders) == 0 and (K.GREY .. (any and "Nothing matches your filters. Reset shows everything."
       or B.filter.view == "bank" and "The guild bank has nothing listed right now. The bank character lists stock with /egm bank list."
       or "Nothing here right now.") .. "|r") or "")
@@ -538,20 +596,18 @@ end
 -- widgets ----------------------------------------------------------------------------------------------------------------
 local function buildTop(f)
   K.label(f, "GameFontHighlightSmall", 80, -41, "Item Name")
-  W.item = K.box("EGMFrameBrowseFilterItem", f, 220, 84, -56, false, function() B.filter.item = W.item:GetText() or ""; update() end)
-  K.label(f, "GameFontHighlightSmall", 320, -41, "Player")
-  W.buyer = K.box("EGMFrameBrowseFilterBuyer", f, 180, 324, -56, false, function() B.filter.buyer = W.buyer:GetText() or ""; update() end)
-  -- the checkboxes stand in the left column, under the views (it was empty there)
+  W.item = K.box("EGMFrameBrowseFilterItem", f, 180, 84, -56, false, function() B.filter.item = W.item:GetText() or ""; update() end)
+  K.label(f, "GameFontHighlightSmall", 280, -41, "Player")
+  W.buyer = K.box("EGMFrameBrowseFilterBuyer", f, 140, 284, -56, false, function() B.filter.buyer = W.buyer:GetText() or ""; update() end)
+  -- the checkboxes stand in the top bar again: the left column holds the categories
   local function toggle(key) return function() return B.filter[key] end, function(v) B.filter[key] = v; update() end end
-  local x, y = 28, -262
-  K.caption("EGMBrowseFilterCaption", f, "Filters", 101, y + 16)
   local g, s = toggle("onlineOnly")
-  W.online = K.check("EGMFrameBrowseCheckOnline", f, "Online only", x, y, g, s, { title = "Online only",
+  W.online = K.check("EGMFrameBrowseCheckOnline", f, "Online only", 440, -40, g, s, { title = "Online only",
     help = "Entries whose player is online now. The guild bank always counts: it serves orders on its next run." })
   g, s = toggle("hideOwn")
-  W.own = K.check("EGMFrameBrowseCheckHideOwn", f, "Hide own", x, y - 20, g, s, { title = "Hide own", help = "Hides your own orders and listings." })
+  W.own = K.check("EGMFrameBrowseCheckHideOwn", f, "Hide own", 440, -58, g, s, { title = "Hide own", help = "Hides your own orders and listings." })
   g, s = toggle("deliverableOnly")
-  W.only = K.check("EGMFrameBrowseCheckDeliverable", f, "Only what I can do", x, y - 40, g, s, { title = "Only what I can do",
+  W.only = K.check("EGMFrameBrowseCheckDeliverable", f, "Only what I can do", 536, -40, g, s, { title = "Only what I can do",
     help = "Orders you can deliver from your bags, crafting requests you know the recipe for, and items for sale you can pay." })
   W.search = CreateFrame("Button", "EGMFrameBrowseSearchBtn", f, "UIPanelButtonTemplate")
   W.search:SetWidth(80); W.search:SetHeight(22)
@@ -565,6 +621,7 @@ local function buildTop(f)
   W.reset:SetScript("OnClick", function()
     local fl = B.filter
     fl.item, fl.buyer, fl.onlineOnly, fl.deliverableOnly, fl.hideOwn = "", "", false, false, false
+    fl.cat, fl.sub, B.cats.top = nil, nil, 0
     W.item:SetText(""); W.buyer:SetText("")
     B.list.sortKey = nil
     setView("all")
@@ -587,6 +644,75 @@ local function buildLeft(f)
     W.views[i] = b
     prev = b
   end
+  -- AH categories under the views, each with the number of entries in it; a click on a category opens its sub-categories
+  local CROWS, CH = 8, 16
+  K.caption("EGMBrowseCatCaption", f, "Categories", 101, -242)
+  local c = CreateFrame("Frame", "EGMFrameBrowseCats", f)
+  c:SetPoint("TOPLEFT", f, "TOPLEFT", 23, -258)
+  c:SetWidth(156); c:SetHeight(CROWS * CH)
+  c:EnableMouseWheel(true)
+  W.cats = c
+  local rows = {}
+  local function pick(r)
+    local fl = B.filter
+    if not r.cat then fl.cat, fl.sub = nil, nil
+    elseif r.sub then fl.cat, fl.sub = r.cat, r.sub
+    elseif fl.cat == r.cat and not fl.sub and r.hasSubs then B.cats.open[r.cat] = not B.cats.open[r.cat]
+    else fl.cat, fl.sub = r.cat, nil; if r.hasSubs then B.cats.open[r.cat] = true end end
+    if B.list then B.list.top() end
+    update()
+  end
+  c.fill = function()
+    local list = B.cats.list
+    local maxTop = math.max(0, table.getn(list) - CROWS)
+    if B.cats.top > maxTop then B.cats.top = maxTop end
+    for i = 1, CROWS do
+      local b, r = rows[i], list[B.cats.top + i]
+      b._row = r
+      if r then
+        local on = (r.cat == B.filter.cat and r.sub == B.filter.sub) or (not r.cat and not B.filter.cat)
+        local mark = r.hasSubs and (B.cats.open[r.cat] and "- " or "+ ") or "  "
+        local text = (r.level > 0 and "      " or mark) .. r.text .. " |cff9d9d9d(" .. r.n .. ")|r"
+        b._label:SetText(text)
+        if on then b._label:SetTextColor(1, 1, 1); b._sel:Show()
+        elseif r.level > 0 then b._label:SetTextColor(0.85, 0.85, 0.85); b._sel:Hide()
+        else b._label:SetTextColor(1, 0.82, 0); b._sel:Hide() end
+        b:Show()
+      else b:Hide() end
+    end
+  end
+  for i = 1, CROWS do
+    local b = CreateFrame("Button", "EGMFrameBrowseCat" .. i, c)
+    b:SetWidth(156); b:SetHeight(CH)
+    b:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -(i - 1) * CH)
+    local sel = b:CreateTexture(nil, "ARTWORK")
+    sel:SetTexture("Interface\\Buttons\\UI-Listbox-Highlight2")
+    if sel.SetBlendMode then sel:SetBlendMode("ADD") end
+    sel:SetVertexColor(1.0, 0.82, 0.0, 0.45)
+    sel:SetAllPoints(b)
+    sel:Hide()
+    b._sel = sel
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\Buttons\\UI-Listbox-Highlight2")
+    if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+    hl:SetAllPoints(b)
+    local lbl = b:CreateFontString("EGMFrameBrowseCat" .. i .. "Text", "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("LEFT", b, "LEFT", 6, 0)
+    lbl:SetWidth(146); lbl:SetJustifyH("LEFT")
+    b._label = lbl
+    b:SetScript("OnClick", function() if this._row then pick(this._row) end end)
+    b:SetScript("OnEnter", function() K.tip(this, "ANCHOR_RIGHT", { title = "Categories",
+      help = "Shows only items of this Auction House category; the number is how many entries are in it. A category with + opens its sub-categories. Scroll with the mouse wheel. Items your client has never seen are under Other until you see them once." }) end)
+    b:SetScript("OnLeave", K.hideTip)
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function() c:GetScript("OnMouseWheel")() end)
+    rows[i] = b
+  end
+  c:SetScript("OnMouseWheel", function()
+    local d = (arg1 or 0) > 0 and -1 or 1
+    B.cats.top = math.max(0, B.cats.top + d * 3)
+    c.fill()
+  end)
 end
 
 local function buildList(f)

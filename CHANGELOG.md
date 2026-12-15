@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (0.3.1)
+
+- **Browse: Auction House categories.** The left column lists the categories of what is shown (Weapon, Armor, Consumable, Trade Goods, Recipe, Reagent, ...) with the number of entries in each. Click one to see only those; a category with + opens its sub-categories (Potions, Herbs, Cloth, ...), each with its own number. Scroll with the mouse wheel. Items the client has never seen are under Other until seen once; after that EGM remembers their category.
+- The three filter checkboxes moved back to the top bar, next to the search boxes.
+
 ## 0.3.0 - 2026-12-15 (guild bank)
 
 - **Browse: a detail panel under the list.** Select a row to see the item large (hover the icon for its tooltip), its stock and time left, and the price worked out line by line: on Guild Bank rows the AH median, your rank's discount and what you pay each, then the total. Choose the amount with the box, - and + (Shift: 5 at a time), or 1 / 5 / Stack / Max. Every part of the panel, every column header and the message line explain themselves on hover. Columns renamed: "Your Price" and "Action".
