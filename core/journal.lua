@@ -206,6 +206,8 @@ function J.validExt(ev)
     if d.name ~= nil and not plainName(d.name) then d.name = nil end
     if d.tex ~= nil and not str(d.tex, 128) then d.tex = nil end
     if d.prev ~= nil and not (str(d.prev, 24) and d.prev ~= d.lid) then d.prev = nil end
+    -- 0.3.0 guild bank: discount per guild rank, "rank:pct,..." (stays text: the wire carries no tables)
+    if d.disc ~= nil and not (EGM.Bank and EGM.Bank.parse(d.disc)) then d.disc = nil end
     J.cleanAH(d)
   elseif t == "SHIP_GOLD" then
     d.cod = int(d.cod, 1, EGM.Util.MAX_MONEY)

@@ -261,6 +261,9 @@ local function extEvent(ev, coll)
       l.price, l.qty, l.hours, l.created, l.exp = d.price, d.qty, d.hours, ev.at, math.min(d.exp, ev.at + EGM.Journal.MAX_TTL)
       l.cancelled, l.prev, l.orders = false, d.prev, {}
       l.ah, l.aha = d.ah, d.aha
+      -- guild bank: discount per rank (text as it came, parsed table for the prices)
+      l.discText = d.disc
+      l.disc = d.disc and EGM.Bank and EGM.Bank.parse(d.disc) or nil
       listings[d.lid] = l
       if not have then table.insert(listingList, l) end
     end
@@ -375,8 +378,9 @@ end
 -- only a purchase of that item at the listed price made while the listing ran (an hour of clock skew allowed) is one
 -- (security review 2026-11-29: 1c purchases squatted a listing, backdated ones overbooked earlier buyers)
 -- early = also one dated before the listing (the buyer's clock may be slow): an agreement, but it takes nothing from the stock
+-- price: the listed one, or on a guild bank listing the discounted one of the buyer's rank (EGM.Bank.fits)
 local function purchaseOf(o, l, early)
-  return l and o.seller == l.seller and o.item == l.item and o.price == l.price and (early or o.created >= l.created - 3600) and
+  return l and o.seller == l.seller and o.item == l.item and EGM.Bank.fits(l, o.price, o.buyer) and (early or o.created >= l.created - 3600) and
     o.created <= (l.exp or 0) + 3600
 end
 local function finishListings(now)
@@ -1147,13 +1151,15 @@ local function listStore(f, before)
   local lid = EGM.Util.newId("L")
   local ev = EGM.Journal.emit("LIST_CREATED", noteAH({ lid = lid, seller = EGM.Util.player(), item = item,
     name = f.name or (info and info.name) or ("Item " .. item), tex = f.tex or (info and info.tex), stack = stack,
-    price = price, qty = qty, hours = hours, exp = f.exp or (EGM.Util.now() + hours * 3600), prev = f.prev }))
+    price = price, qty = qty, hours = hours, exp = f.exp or (EGM.Util.now() + hours * 3600), prev = f.prev, disc = f.disc }))
   if not ev then return nil, "Could not store the listing." end
   return lid
 end
 
+-- on the guild bank character every listing carries the bank's discounts per rank
 function L.create(item, name, tex, stack, price, qty, hours)
-  return listStore({ item = item, name = name, tex = tex, stack = stack, price = price, qty = qty, hours = hours })
+  return listStore({ item = item, name = name, tex = tex, stack = stack, price = price, qty = qty, hours = hours,
+    disc = EGM.Bank.listingDisc() })
 end
 
 function L.cancel(lid)
@@ -1172,7 +1178,9 @@ function L.edit(lid, price, qty, hours)
   if l.seller ~= EGM.Util.player() then return nil, "Only the seller can change a listing." end
   if l.suspect then return nil, "This character did not create this listing on this PC (it may be forged). You can only cancel it." end
   if l.state ~= "open" and l.state ~= "soldout" then return nil, "The listing is " .. l.state .. "." end
-  local f = { item = l.item, name = l.name, tex = l.tex, stack = l.stack, price = price, qty = qty, prev = l.lid }
+  -- the guild bank's change takes its current discounts; any other keeps what the listing had
+  local f = { item = l.item, name = l.name, tex = l.tex, stack = l.stack, price = price, qty = qty, prev = l.lid,
+    disc = EGM.Bank.isBank() and EGM.Bank.listingDisc() or l.discText }
   hours = tonumber(hours)
   if hours then f.hours = hours else f.hours = l.hours or 48; f.exp = l.exp end
   return listStore(f, function() EGM.Journal.emit("LIST_CANCEL", { lid = l.lid }) end)
@@ -1187,6 +1195,8 @@ function L.buy(lid, qty)
   qty = EGM.Util.validAmounts(qty, l.price)
   if not qty then return nil, "Enter a quantity of at least 1." end
   if qty > l.avail then return nil, "Only " .. l.avail .. " still for sale." end
-  return store({ item = l.item, name = l.name, tex = l.tex, stack = l.stack, price = l.price, qty = qty, hours = O.RESERVE_HOURS,
+  -- guild bank listing: the price of this char's rank, never guessed while the roster still loads
+  if l.disc and not EGM.Bank.pctFor(l, EGM.Util.player()) then return nil, "The guild roster is still loading: try again in a moment." end
+  return store({ item = l.item, name = l.name, tex = l.tex, stack = l.stack, price = EGM.Bank.priceFor(l, EGM.Util.player()), qty = qty, hours = O.RESERVE_HOURS,
     seller = l.seller, lid = lid })
 end

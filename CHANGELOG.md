@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (0.3.0, guild bank phase 1)
+
+- **Guild bank listings.** Mark a character as the guild bank (Options > Guild Bank, or `/egm bank on`). Its listings carry a discount per guild rank (`/egm bank rank <0-9> <percent>`, at most 90%); every member pays the price of their own rank, worked out from their guild roster. The buy dialog and the tooltip say the discount.
+- `/egm bank list <item> <qty> [24|48|168]` lists at the **median of aux's daily AH minimums** (up to 11 days; needs 3 days, the newest at most 3 days old). `/egm bank price <item>` shows it per rank.
+- A purchase counts only at the full price or a listed discount no bigger than the buyer's rank gets, so nobody can buy at a better rank's price. Buying is refused while the roster is still loading.
+- Members need this version to buy at their rank price; older versions see bank listings at the full price only.
+
 ## 0.2.1 - 2026-11-29
 
 - **Supplies: the kit name is kept.** A typed name was only saved with Enter; clicking New Kit replaced it with "New Kit 2". Now whatever you do next saves it, and there is a **Rename** button.

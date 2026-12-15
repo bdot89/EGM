@@ -41,7 +41,7 @@ local function rebuild()
     if l.state == "open" and (l.avail or 0) > 0 then
       local s = sales[l.item]
       if not s then s = {}; sales[l.item] = s end
-      table.insert(s, { price = l.price, qty = l.avail, seller = l.seller, exp = l.exp or 0, created = l.created or 0 })
+      table.insert(s, { price = EGM.Bank.priceFor(l, EGM.Util.player()), qty = l.avail, seller = l.seller, exp = l.exp or 0, created = l.created or 0 })
       if l.name then byName[l.name] = byName[l.name] or l.item end
     end
   end

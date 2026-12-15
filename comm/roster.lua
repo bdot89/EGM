@@ -3,6 +3,7 @@ EGM = EGM or {}
 EGM.Roster = EGM.Roster or {}
 local R = EGM.Roster
 local members, online, seen, classes = {}, {}, {}, {}
+local ranks, rankNames = {}, {} -- name -> guild rank index (0 = guild master); index -> rank name
 local elapsed = 0
 local function now() return GetTime() end
 local function fire()
@@ -10,7 +11,7 @@ local function fire()
 end
 function R.refresh()
     if EGM.DB and EGM.DB.switch then EGM.DB.switch() end
-    local m, o = {}, {}
+    local m, o, rk, rn = {}, {}, {}, {}
     local count = GetNumGuildMembers(true) or 0
     local i
     for i = 1, count do
@@ -19,13 +20,15 @@ function R.refresh()
             m[name] = true
             if class then classes[name] = class end
             if connected and connected ~= 0 then o[name] = true end
+            if rankIndex then rk[name] = rankIndex; if rank then rn[rankIndex] = rank end end
         end
     end
     local changed = false
     local name
     for name in pairs(members) do if not m[name] or online[name] ~= o[name] then changed = true end end
-    for name in pairs(m) do if not members[name] then changed = true end end
-    members, online = m, o
+    -- a rank change also changes guild bank prices: orders are rebuilt on ROSTER
+    for name in pairs(m) do if not members[name] or ranks[name] ~= rk[name] then changed = true end end
+    members, online, ranks, rankNames = m, o, rk, rn
     if changed then fire() end
 end
 -- class colors (1.12 has no RAID_CLASS_COLORS); keys are the English class names the guild roster returns
@@ -39,6 +42,9 @@ function R.class(name) return classes[name] end
 -- "|cffRRGGBB" for the member's class, grey when unknown
 function R.classHex(name) return "|cff" .. (CLASS_HEX[classes[name] or ""] or "b0b0b0") end
 function R.classRGB(name) local c = CLASS_RGB[classes[name] or ""]; if c then return c[1], c[2], c[3] end; return 0.7, 0.7, 0.7 end
+-- guild rank index of a member (0 = guild master), nil when unknown; rank names by index (guild bank discounts)
+function R.rankIndex(name) return ranks[name] end
+function R.rankNames() return rankNames end
 function R.isMember(name) return members[name] and true or false end
 -- true once the roster has been read
 function R.known() return next(members) ~= nil end

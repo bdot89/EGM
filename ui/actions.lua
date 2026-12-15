@@ -123,7 +123,8 @@ function A.buyWhy(l, qty)
   if qty > l.avail then return "Only " .. l.avail .. " still for sale." end
   local why = EGM.Budget and EGM.Budget.blocked()
   if why then return why end
-  local total = EGM.Util.stackCOD(qty, l.price)
+  if l.disc and not EGM.Bank.pctFor(l, EGM.Util.player()) then return "The guild roster is still loading: try again in a moment." end
+  local total = EGM.Util.stackCOD(qty, EGM.Bank.priceFor(l, EGM.Util.player()))
   if not total then return EGM.Util.MONEY_LIMIT_ERROR end
   if total > EGM.Budget.available() then return "Not enough free budget: " .. mp(math.max(0, EGM.Budget.available())) .. " left after your open orders." end
   return nil
@@ -131,9 +132,12 @@ end
 local function buyText(lid, qty)
   local l = EGM.Listings.get(lid)
   if not l or A.buyWhy(l, qty) then return nil end
-  return "Buy " .. qty .. "x " .. (l.name or "?") .. " from " .. l.seller .. " for " .. mp(qty * l.price) ..
-    (qty > 1 and (" (" .. mp(l.price) .. " each)") or "") .. "?\n\nIt is reserved for you. " .. l.seller ..
-    " delivers it by C.O.D.; you pay when you take the mail."
+  local price = EGM.Bank.priceFor(l, EGM.Util.player())
+  local pct = EGM.Bank.pctFor(l, EGM.Util.player()) or 0
+  return "Buy " .. qty .. "x " .. (l.name or "?") .. " from " .. l.seller .. " for " .. mp(qty * price) ..
+    (qty > 1 and (" (" .. mp(price) .. " each)") or "") .. "?" ..
+    (pct > 0 and ("\nGuild bank price: " .. pct .. "% off " .. mp(l.price) .. " for your rank.") or "") ..
+    "\n\nIt is reserved for you. " .. l.seller .. " delivers it by C.O.D.; you pay when you take the mail."
 end
 function A.buy(lid, qty, done)
   local l = EGM.Listings.get(lid)

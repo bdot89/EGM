@@ -31,6 +31,8 @@ SlashCmdList["EGM"] = function(msg)
   if string.find(msg, "^%s*debug") then
     EGM.debug = not EGM.debug
     DEFAULT_CHAT_FRAME:AddMessage("ErrorGuildMarket debug " .. (EGM.debug and "on" or "off"))
+  elseif string.find(msg, "^%s*bank") then
+    if EGM.Bank and EGM.Bank.slash then EGM.Bank.slash((string.gsub(msg, "^%s*bank%s*", ""))) end
   elseif string.find(msg, "^%s*options") then
     if EGM.Options and EGM.Options.show then EGM.Options.show() end
   elseif EGM.UI and EGM.UI.toggle then

@@ -28,7 +28,20 @@ O.groups = {
   { name = "Display", x = 430, y = -226, rows = {
     { key = "minimap", label = "Minimap button" },
   } },
+  { name = "Guild Bank", x = 40, y = -304, rows = {
+    { key = "bankOn", label = "This character is the guild bank", tip = "Its listings carry the discount per guild rank below; members pay the price of their rank. Set discounts with /egm bank rank <0-9> <percent>; /egm bank shows them." },
+  } },
 }
+-- the guild bank's discounts per rank as one line
+local function bankText()
+  if not (EGM.Bank and EGM.Bank.isBank()) then return "|cff9d9d9dDiscounts per rank: /egm bank|r" end
+  local names = EGM.Roster and EGM.Roster.rankNames and EGM.Roster.rankNames() or {}
+  local d, out = EGM.Bank.discounts(), {}
+  for r = 0, EGM.Bank.MAX_RANK do
+    if d[r] then table.insert(out, (names[r] or ("rank " .. r)) .. " " .. d[r] .. "%") end
+  end
+  return "Discounts: " .. (table.getn(out) > 0 and table.concat(out, ", ") or "none (/egm bank rank <0-9> <percent>)")
+end
 -- all check boxes as one list
 O.rows = {}
 for g = 1, table.getn(O.groups) do
@@ -46,11 +59,13 @@ local function set(key, v)
   char()[key] = v and true or false
   if key == "minimap" and EGM.Minimap and EGM.Minimap.update then EGM.Minimap.update() end
   if key == "tooltip" and EGM.Tooltip and EGM.Tooltip.invalidate then EGM.Tooltip.invalidate() end
+  if key == "bankOn" and W.bankLabel then W.bankLabel:SetText(bankText()) end
 end
 
 function O.refresh()
   if not W.built then return end
   for i = 1, table.getn(W.boxes) do W.boxes[i].sync() end
+  if W.bankLabel then W.bankLabel:SetText(bankText()) end
   local s = EGM.Util.getScale()
   syncing = true
   W.slider:SetValue(s)
@@ -78,6 +93,7 @@ function O.build(f)
       W.boxes[n] = cb
     end
   end
+  W.bankLabel = K.label(f, "GameFontHighlightSmall", 48, -354, bankText(), 360, "EGMOptionsBankLabel")
   -- Display: size slider and window reset
   local x, y = 438, -280
   W.scaleLabel = K.label(f, "GameFontNormalSmall", x, y, scaleText(EGM.Util.getScale()), 240, "EGMOptionsScaleLabel")

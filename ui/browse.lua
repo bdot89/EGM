@@ -118,7 +118,9 @@ end
 local function saleEntry(l)
   local name, tex, stack = meta(l)
   local e = { kind = "sale", id = l.lid, listing = l, lid = l.lid, item = l.item, name = name, tex = tex, stack = stack, buyer = l.seller, online = online(l.seller),
-    price = l.price, open = l.avail, bags = bags(l.item), own = l.seller == me(), exp = num(l.exp, 0), created = l.created, deliverable = 0, total = l.avail * l.price }
+    price = EGM.Bank.priceFor(l, me()), open = l.avail, bags = bags(l.item), own = l.seller == me(), exp = num(l.exp, 0), created = l.created, deliverable = 0 }
+  e.total = l.avail * e.price
+  if l.disc then e.bankPct, e.basePrice = EGM.Bank.pctFor(l, me()) or 0, l.price end
   e.canText, e.canColor, e.canRank = can(e)
   return e
 end
@@ -245,6 +247,9 @@ local function rowTip(row, e)
   local who = e.kind == "sale" and "Seller" or "Buyer"
   table.insert(lines, { who, e.buyer .. (e.own and " (you)" or e.online and " (online)" or " (offline)"), e.online and 0.2 or 0.7, e.online and 1 or 0.7, e.online and 0.2 or 0.7 })
   table.insert(lines, { "Unit price", mp(e.price) .. (e.mats and " (crafting fee)" or "") })
+  if e.basePrice then
+    table.insert(lines, { "Guild bank", (e.bankPct > 0 and (e.bankPct .. "% off " .. mp(e.basePrice) .. " for your rank") or ("AH median " .. mp(e.basePrice) .. ", no discount for your rank")) })
+  end
   if e.order then
     local o = e.order
     table.insert(lines, { "Ordered / paid / on its way / open", o.qty .. " / " .. o.paid .. " / " .. o.transit .. " / " .. e.open })
