@@ -1,7 +1,8 @@
 -- EGM core: guild bank. A character marked as the guild bank lists goods at the median of aux's daily AH minimums, with a
 -- discount per guild rank. The discounts travel with the listing (LIST_CREATED field "disc", text "rank:pct,..."), so every
 -- client works out the same price for a buyer from its own guild roster.
--- Settings (per char): bankOn = this char is the guild bank, bankDisc = { [rank index] = percent off } (0 = guild master).
+-- Settings: bankOn (per char) = this char is the guild bank; bankDisc = { [rank index] = percent off } (0 = guild master),
+-- shared by all chars of the account in the guild (see Bk.discounts).
 EGM = EGM or {}
 local Bk = {}
 EGM.Bank = Bk
@@ -19,12 +20,38 @@ local function int(v, lo, hi)
 end
 
 -- settings ------------------------------------------------------------------------------------------------------
-function Bk.isBank() return char().bankOn == true end
+-- Only characters an officer named in the Guild Information ("EGM bank: Name, Name") count as the guild bank: anyone else's
+-- discounts are ignored by every client, so no member can pose as the bank.
+function Bk.listed(name)
+  local R = EGM.Roster
+  return R and R.isBankChar and R.isBankChar(name) or false
+end
+function Bk.isBank() return char().bankOn == true and Bk.listed(EGM.Util.player()) end
+-- a listing of a guild bank character with rank discounts; nil while the roster is not read yet
+function Bk.official(l)
+  if not (l and l.disc) then return false end
+  local R = EGM.Roster
+  if not (R and R.known and R.known()) then return nil end
+  return Bk.listed(l.seller)
+end
+Bk.NOT_LISTED = "This character is not named as a guild bank character. An officer adds it to the Guild Information: a line \"EGM bank: Name, Name\"."
 function Bk.setBank(on) char().bankOn = on and true or false; if EGM.Fire then EGM.Fire("STATE") end end
+-- The discounts are shared by every char of the account in the same guild (EGM_DB, per realm and guild), so all bank
+-- chars list at the same rank prices. Until the guild is known they stay on the char; they move over (filling only ranks
+-- the shared table has no value for) as soon as it is.
 function Bk.discounts()
   local c = char()
-  if type(c.bankDisc) ~= "table" then c.bankDisc = {} end
-  return c.bankDisc
+  local g = EGM.DB and EGM.DB.guildShared and EGM.DB.guildShared()
+  if not g then
+    if type(c.bankDisc) ~= "table" then c.bankDisc = {} end
+    return c.bankDisc
+  end
+  if type(g.bankDisc) ~= "table" then g.bankDisc = {} end
+  if type(c.bankDisc) == "table" then
+    for r, p in pairs(c.bankDisc) do if g.bankDisc[r] == nil then g.bankDisc[r] = p end end
+    c.bankDisc = nil
+  end
+  return g.bankDisc
 end
 -- pct nil or 0 removes the rank's discount
 function Bk.setDiscount(rank, pct)
@@ -75,6 +102,7 @@ function Bk.pctFor(l, name)
   if not (l and l.disc) then return 0 end
   local R = EGM.Roster
   if not (R and R.known and R.known()) then return nil end
+  if not Bk.listed(l.seller) then return 0 end
   local r = R.rankIndex and R.rankIndex(name)
   if not r then return 0 end
   return l.disc[r] or 0
@@ -90,6 +118,8 @@ end
 function Bk.fits(l, p, buyer)
   if p == l.price then return true end
   if not l.disc then return false end
+  -- discounts of a char that is not a named bank character never count
+  if Bk.official(l) == false then return false end
   local mine = Bk.pctFor(l, buyer)
   for _, pct in pairs(l.disc) do
     if (mine == nil or pct <= mine) and Bk.priceAt(l.price, pct) == p then return true end
@@ -135,6 +165,7 @@ function Bk.listingDisc() if Bk.isBank() then return Bk.encode(Bk.discounts()) e
 
 -- list an item at the AH median with the bank's discounts
 function Bk.list(item, qty, hours)
+  if not Bk.listed(EGM.Util.player()) then return nil, Bk.NOT_LISTED end
   if not Bk.isBank() then return nil, "This character is not the guild bank (/egm bank on)." end
   local price, why = Bk.basePrice(item)
   if not price then return nil, why end
@@ -154,6 +185,9 @@ local function itemOf(s)
   return tonumber(id or s)
 end
 local function status()
+  local named = EGM.Roster and EGM.Roster.bankChars and EGM.Roster.bankChars() or {}
+  say("Guild bank characters (Guild Information): " .. (table.getn(named) > 0 and table.concat(named, ", ") or "none named"))
+  if not Bk.listed(EGM.Util.player()) then say("|cffff8040" .. Bk.NOT_LISTED .. "|r") end
   say("Guild bank: " .. (Bk.isBank() and "|cff20ff20on|r" or "off") .. ". Discounts per rank:")
   local names = EGM.Roster and EGM.Roster.rankNames and EGM.Roster.rankNames() or {}
   local d, any = Bk.discounts(), false
@@ -161,7 +195,14 @@ local function status()
     if names[r] or d[r] then say("  " .. rankName(r) .. ": " .. (d[r] or 0) .. "% off"); any = true end
   end
   if not any then say("  none set") end
-  say("/egm bank on|off, /egm bank rank <0-9> <percent>, /egm bank price <item>, /egm bank list <item> <qty> [24|48|168]")
+  local P = EGM.Autopilot
+  say("Mailbox autopilot: " .. ((P and P.enabled()) and "|cff20ff20on|r" or "off") .. (P and P.state() ~= "idle" and (" (" .. P.state() .. ")") or ""))
+  local skipped = P and P.skipped() or {}
+  for oid, why in pairs(skipped) do
+    local o = EGM.Orders.get(oid)
+    say("  not delivered: #" .. EGM.Util.shortId(oid) .. (o and (" " .. o.open .. "x " .. (o.name or "?") .. " for " .. o.buyer) or "") .. ": " .. tostring(why))
+  end
+  say("/egm bank on|off, /egm bank rank <0-9> <percent>, /egm bank price <item>, /egm bank list <item> <qty> [24|48|168], /egm bank auto on|off, /egm bank run")
 end
 function Bk.slash(rest)
   local args = {}
@@ -177,6 +218,19 @@ function Bk.slash(rest)
     if not ok then return say(err) end
     if EGM.Options and EGM.Options.refresh then EGM.Options.refresh() end
     say(rankName(tonumber(args[2])) .. ": " .. (tonumber(args[3]) or 0) .. "% off. New bank listings carry it; open ones keep theirs until changed.")
+  elseif cmd == "auto" then
+    if args[2] ~= "on" and args[2] ~= "off" then return status() end
+    EGM.Autopilot.setEnabled(args[2] == "on")
+    if EGM.Options and EGM.Options.refresh then EGM.Options.refresh() end
+    if args[2] == "on" and not Bk.isBank() then say("The autopilot only runs on the guild bank: /egm bank on.") end
+    if args[2] == "on" then EGM.Autopilot.start(true) end
+    return status()
+  elseif cmd == "run" then
+    if not EGM.Autopilot.enabled() then return say("Turn the autopilot on first: /egm bank auto on.") end
+    if not EGM.Autopilot.start(true) then return say("Open a mailbox first.") end
+    say("Working through the mailbox.")
+  elseif cmd == "status" then
+    return status()
   elseif cmd == "price" then
     local item = itemOf(args[2])
     local price, n = Bk.basePrice(item)

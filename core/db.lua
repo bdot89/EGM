@@ -29,6 +29,13 @@ function DB.hasGuild() return bucketGuild ~= nil end
 function DB.events() return bucket.events end
 -- sync bookkeeping of the current guild bucket (lastSync = epoch of the last full sync with a peer)
 function DB.syncMeta() bucket.sync = bucket.sync or {}; return bucket.sync end
+-- settings every char of this account shares in the current guild (e.g. the guild bank's rank discounts); nil while the
+-- guild is not known (the transient bucket is never saved)
+function DB.guildShared()
+  if not bucketGuild then return nil end
+  bucket.shared = bucket.shared or {}
+  return bucket.shared
+end
 
 -- select the bucket of the current guild; the first guild char claims the legacy realm-wide journal
 function DB.switch()

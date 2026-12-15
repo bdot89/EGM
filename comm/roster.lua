@@ -4,6 +4,30 @@ EGM.Roster = EGM.Roster or {}
 local R = EGM.Roster
 local members, online, seen, classes = {}, {}, {}, {}
 local ranks, rankNames = {}, {} -- name -> guild rank index (0 = guild master); index -> rank name
+-- Guild bank characters, named by an officer in the guild's Guild Information text (only ranks with that right can edit
+-- it): a line "EGM bank: Name, Name". Only these count as the guild bank. lower-case name -> name as written
+local bankChars, bankText = {}, ""
+function R.parseBankChars(text)
+    local out = {}
+    if type(text) ~= "string" then return out end
+    for line in string.gfind(text, "[^\n]+") do
+        local _, e = string.find(string.lower(line), "^%s*egm%s+bank%s*:%s*")
+        if e then
+            for n in string.gfind(string.sub(line, e + 1), "[^%s,;]+") do out[string.lower(n)] = n end
+        end
+    end
+    return out
+end
+local function readBankChars()
+    local t = GetGuildInfoText and GetGuildInfoText() or ""
+    if type(t) ~= "string" then t = "" end
+    if t == bankText then return false end
+    bankText, bankChars = t, R.parseBankChars(t)
+    return true
+end
+-- is this char named as a guild bank character in the Guild Information?
+function R.isBankChar(name) return type(name) == "string" and bankChars[string.lower(name)] and true or false end
+function R.bankChars() local out = {}; for _, n in pairs(bankChars) do table.insert(out, n) end; table.sort(out); return out end
 local elapsed = 0
 local function now() return GetTime() end
 local function fire()
@@ -28,6 +52,8 @@ function R.refresh()
     for name in pairs(members) do if not m[name] or online[name] ~= o[name] then changed = true end end
     -- a rank change also changes guild bank prices: orders are rebuilt on ROSTER
     for name in pairs(m) do if not members[name] or ranks[name] ~= rk[name] then changed = true end end
+    -- so does a change of the guild bank characters
+    if readBankChars() then changed = true end
     members, online, ranks, rankNames = m, o, rk, rn
     if changed then fire() end
 end

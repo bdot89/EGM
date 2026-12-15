@@ -29,7 +29,8 @@ O.groups = {
     { key = "minimap", label = "Minimap button" },
   } },
   { name = "Guild Bank", x = 40, y = -304, rows = {
-    { key = "bankOn", label = "This character is the guild bank", tip = "Its listings carry the discount per guild rank below; members pay the price of their rank. Set discounts with /egm bank rank <0-9> <percent>; /egm bank shows them." },
+    { key = "bankOn", label = "This character is the guild bank", tip = "Its listings carry the discount per guild rank below; members pay the price of their rank. Set discounts with /egm bank rank <0-9> <percent>; /egm bank shows them. The discounts are shared by every bank character on this account in this guild." },
+    { key = "bankAuto", label = "Run the mailbox by itself", tip = "Guild bank only. At an open mailbox, without a click: takes gold and item mails (never pays a C.O.D.), delivers every purchase it has in its bags by C.O.D. and mails each buyer a list of their orders. /egm bank status shows what was left." },
   } },
 }
 -- the guild bank's discounts per rank as one line
@@ -60,12 +61,17 @@ local function set(key, v)
   if key == "minimap" and EGM.Minimap and EGM.Minimap.update then EGM.Minimap.update() end
   if key == "tooltip" and EGM.Tooltip and EGM.Tooltip.invalidate then EGM.Tooltip.invalidate() end
   if key == "bankOn" and W.bankLabel then W.bankLabel:SetText(bankText()) end
+  if key == "bankAuto" and v and EGM.Autopilot then EGM.Autopilot.start(true) end
 end
 
 function O.refresh()
   if not W.built then return end
   for i = 1, table.getn(W.boxes) do W.boxes[i].sync() end
   if W.bankLabel then W.bankLabel:SetText(bankText()) end
+  -- the Guild Bank group only on characters an officer named in the Guild Information ("EGM bank: Name, Name")
+  local bankParts = W.groupParts and W.groupParts["Guild Bank"] or {}
+  local named = EGM.Bank and EGM.Bank.listed(EGM.Util.player())
+  for i = 1, table.getn(bankParts) do if named then bankParts[i]:Show() else bankParts[i]:Hide() end end
   local s = EGM.Util.getScale()
   syncing = true
   W.slider:SetValue(s)
@@ -78,12 +84,16 @@ function O.build(f)
   local n = 0
   for g = 1, table.getn(O.groups) do
     local grp = O.groups[g]
-    K.label(f, "GameFontNormal", grp.x, grp.y, grp.name)
+    local parts = {}
+    W.groupParts = W.groupParts or {}
+    W.groupParts[grp.name] = parts
+    table.insert(parts, K.label(f, "GameFontNormal", grp.x, grp.y, grp.name))
     local line = f:CreateTexture(nil, "ARTWORK")
     line:SetTexture("Interface\\Buttons\\WHITE8X8")
     line:SetVertexColor(1, 0.82, 0, 0.35)
     line:SetWidth(340); line:SetHeight(1)
     line:SetPoint("TOPLEFT", f, "TOPLEFT", grp.x, grp.y - 16)
+    table.insert(parts, line)
     for i = 1, table.getn(grp.rows) do
       local r = grp.rows[i]
       n = n + 1
@@ -91,9 +101,11 @@ function O.build(f)
         function(v) set(r.key, v) end, r.tip and { title = r.label, lines = { r.tip } } or nil)
       cb.egmKey = r.key
       W.boxes[n] = cb
+      table.insert(parts, cb)
     end
   end
-  W.bankLabel = K.label(f, "GameFontHighlightSmall", 48, -354, bankText(), 360, "EGMOptionsBankLabel")
+  W.bankLabel = K.label(f, "GameFontHighlightSmall", 48, -380, bankText(), 360, "EGMOptionsBankLabel")
+  table.insert(W.groupParts["Guild Bank"], W.bankLabel)
   -- Display: size slider and window reset
   local x, y = 438, -280
   W.scaleLabel = K.label(f, "GameFontNormalSmall", x, y, scaleText(EGM.Util.getScale()), 240, "EGMOptionsScaleLabel")

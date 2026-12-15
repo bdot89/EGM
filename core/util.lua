@@ -2,7 +2,7 @@
 EGM = EGM or {}
 -- The released number. Test builds keep it: every client tells the guild its version (HI/PING) and older clients then
 -- announce "a newer version is available", so the number goes up only with the Gitea release (EGM.toc, README too).
-EGM.VERSION = "0.2.1"
+EGM.VERSION = "0.3.0"
 EGM.NO_GUILD = "Join a guild to use ErrorGuildMarket"
 EGM.PROTO = 1
 

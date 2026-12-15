@@ -1,5 +1,7 @@
 # ErrorGuildMarket
 
+> **Credits:** ErrorGuildMarket was created by **ShempError**. This is a fork; the 0.3.0 guild bank features are by **bdot89**.
+
 Commands use the short form: `/egm`. The addon folder stays `EGM`, so updates keep your saved data.
 
 A market for your guild - buy, sell and craft with C.O.D. delivery - for **TurtleWoW / OctoWoW (WoW 1.12.1, Vanilla)**.
@@ -17,6 +19,17 @@ Every tab and every workflow step by step, with pictures.
 > **Early test version.** ErrorGuildMarket is new, so use it at your own risk. It only works between members of the same
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
+
+## What's new in 0.3.0 · 2026-12-15: the guild bank
+
+- **Buy from the guild bank at your rank's price.** Browse has a **Guild Bank** view: everything the bank characters sell, priced at the AH median (from aux) minus your guild rank's discount. Bank rows have a green "Bank" tag and show the discount next to the price.
+- **A detail panel under the list.** Select a row to see the item large, its stock, and the price worked out line by line (AH median, your discount, what you pay, total). Pick the amount with -, +, 1, 5, Stack or Max.
+- **Only real bank characters count.** An officer names them in the guild's Guild Information with a line `EGM bank: Name, Name`. Discounts on anyone else's listings are ignored, so nobody can pose as the bank.
+- **Set the discounts once.** `/egm bank rank <0-9> <percent>` on one bank character; every bank character on the account uses them. `/egm bank` shows the ranks and the named bank characters.
+- **Mailbox autopilot for the bank** (Options > Guild Bank): takes gold and items, sends every purchase by C.O.D. and mails each buyer a list of their orders.
+- Browse: filters moved to the left column, wider search boxes, a color per type, an empty "Action" column when there is nothing to do.
+
+Everyone who buys from the bank needs 0.3.0; older versions don't know the bank characters. Full list in the [changelog](CHANGELOG.md).
 
 ## What's new in 0.2.1 · 2026-11-29
 
@@ -194,7 +207,7 @@ more than a day ahead of your PC's clock are not shown.
 
 ## Install
 
-1. Download the repository and put the folder into `Interface\AddOns\`. The folder must be named **EGM** (so that `EGM\EGM.toc` exists).
+1. Download the [latest release](https://github.com/bdot89/EGM/releases/latest) (or the repository) and put the folder into `Interface\AddOns\`. The folder must be named **EGM** (so that `EGM\EGM.toc` exists).
 2. Restart the client. Every guildmate who should take part needs ErrorGuildMarket too.
 
 ## Known limits
@@ -209,4 +222,4 @@ more than a day ahead of your PC's clock are not shown.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 ShempError, the creator of ErrorGuildMarket; fork changes by bdot89 under the same license.

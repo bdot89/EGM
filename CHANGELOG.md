@@ -1,11 +1,20 @@
 # Changelog
 
-## Unreleased (0.3.0, guild bank phase 1)
+## 0.3.0 - 2026-12-15 (guild bank)
+
+- **Browse: a detail panel under the list.** Select a row to see the item large (hover the icon for its tooltip), its stock and time left, and the price worked out line by line: on Guild Bank rows the AH median, your rank's discount and what you pay each, then the total. Choose the amount with the box, - and + (Shift: 5 at a time), or 1 / 5 / Stack / Max. Every part of the panel, every column header and the message line explain themselves on hover. Columns renamed: "Your Price" and "Action".
+
+- **Guild bank mailbox autopilot** (Options > Guild Bank "Run the mailbox by itself", or `/egm bank auto on`; only on the guild bank). At an open mailbox, with no click: takes the gold and the mails without C.O.D. (a C.O.D. sent to the bank is never paid), delivers every purchase reserved for the bank that it has in its bags by C.O.D., and sends each buyer it delivered to one mail listing their orders with the bank. New purchases and new mail start it again while the mailbox stays open. `/egm bank status` lists what it could not deliver and why; `/egm bank run` tries again. With SuperWoW it writes `imports/egm_bank_status.txt` after each round for the program that runs the bank account.
 
 - **Guild bank listings.** Mark a character as the guild bank (Options > Guild Bank, or `/egm bank on`). Its listings carry a discount per guild rank (`/egm bank rank <0-9> <percent>`, at most 90%); every member pays the price of their own rank, worked out from their guild roster. The buy dialog and the tooltip say the discount.
+- **Only named characters are the guild bank.** An officer writes a line `EGM bank: Name, Name` in the guild's Guild Information. Every client ignores rank discounts on anyone else's listings (they show as a normal For Sale at the full price), so no member can pose as the bank. The Guild Bank options only show on a named character; `/egm bank` lists the named ones.
+- The rank discounts are shared by every character on the account in the same guild: set them once, and all bank characters list at the same prices. Discounts set on one character before this change move over by themselves.
 - `/egm bank list <item> <qty> [24|48|168]` lists at the **median of aux's daily AH minimums** (up to 11 days; needs 3 days, the newest at most 3 days old). `/egm bank price <item>` shows it per rank.
 - A purchase counts only at the full price or a listed discount no bigger than the buyer's rank gets, so nobody can buy at a better rank's price. Buying is refused while the roster is still loading.
 - Members need this version to buy at their rank price; older versions see bank listings at the full price only.
+
+- **Browse tab.** A **Guild Bank (n)** view lists what the bank sells. Bank rows have a green "Bank" tag, show "Guild Bank" as the player and "Open" as the status (the bank serves orders on its next run, so "Online only" keeps them), and show your rank discount next to the price ("1g 02s -15%"). Selecting one shows the AH median it is based on.
+- The filter checkboxes moved to the left column, under the views; the search boxes are wider. Each type has its own color (Wanted gold, For Sale white, Bank green, Crafting blue). The "You can" column stays empty when there is nothing to do, instead of showing "-".
 
 ## 0.2.1 - 2026-11-29
 
