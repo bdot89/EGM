@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased (0.3.1)
+## 0.4.0 - 2026-12-16 (sell to the bank, guild prices, update alerts)
+
+- **Told when you are out of date.** The guild bot announces the newest release. An older EGM shows it in the middle of the screen with a sound, says in the chat where to get it (and again every 30 minutes), and the version in the window title turns red. Older versions since 0.1 still get their one chat line.
+- **Sell to the guild bank.** Browse's "Buy Orders" is now **Sell to Orders**: what you get, the AH %, how many are wanted, the total and a clear Action. The guild bank's own buy orders show "Bank"; press **Deliver** to sell to them.
+- **Guild Bank page for officers.** Officers set what the bank buys (hold up to, price % of the AH median) and its limits (gold a day per member and per guest, in total, gold to keep). Synced to the guild bot, the same settings as `/bankbuy` in Discord.
+- **Guild AH prices.** Items aux has no price for today get the guild's price from the guild bot, shown with "(guild)". One question answers the whole guild, kept for 6 hours. Only the guild bot's answers count.
+- **Browse: counts and alerts.** Every list has a count; new entries from others show "+n" and the button glows until you look. While the bank is buying, Sell to Orders glows gold with a coin, and the Browse tab and the minimap tooltip say so.
+- **Browse: squared up**, and the AH tooltip names guild prices with their median, offers and age.
+- **A new look** (ui/skin.lua, art in media/).
+
+### Also in 0.4.0 (was "Unreleased 0.3.1")
 
 - **Browse: Auction House categories.** The left column lists the categories of what is shown (Weapon, Armor, Consumable, Trade Goods, Recipe, Reagent, ...) with the number of entries in each. Click one to see only those; a category with + opens its sub-categories (Potions, Herbs, Cloth, ...), each with its own number. Scroll with the mouse wheel. Items the client has never seen are under Other until seen once; after that EGM remembers their category.
 - The three filter checkboxes moved back to the top bar, next to the search boxes.

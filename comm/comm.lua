@@ -263,6 +263,30 @@ function W.update(now)
         if W.online() then W.ask() end
     end
 end
+-- An older EGM must be hard to miss (16 Dec 2026, user: "It must alert people ingame when they are outdated"). The
+-- guild bot reports the newest release, so this comes within a minute of logging in: a line in the middle of the
+-- screen, a chat line with where to get it, and the version in the window title turns red (ui/frame.lua). Again every
+-- 30 minutes in the chat while still out of date.
+C.DOWNLOAD = "github.com/bdot89/EGM/releases/latest"
+function C.updateAlert(ver)
+    local text = "ErrorGuildMarket " .. ver .. " is out - you have " .. (EGM.VERSION or "?") .. ". Please update!"
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 1.0, 0.5, 0.1, 1.0, 10) end
+    if PlaySound then pcall(PlaySound, "RaidWarning") end
+    C.updateReminder(ver)
+    C.nextUpdateReminder = GetTime() + 1800
+end
+function C.updateReminder(ver)
+    if not DEFAULT_CHAT_FRAME then return end
+    DEFAULT_CHAT_FRAME:AddMessage("|cffff8000[ErrorGuildMarket]|r |cffffd100Version " .. ver .. " is out|r (you have " ..
+        (EGM.VERSION or "?") .. "). Get it at |cff80c0ff" .. C.DOWNLOAD .. "|r and replace your Interface\\AddOns\\EGM folder.")
+end
+function C.updateTick(now)
+    local u = C.update_available
+    if u and C.nextUpdateReminder and now >= C.nextUpdateReminder then
+        C.nextUpdateReminder = now + 1800
+        C.updateReminder(u.version)
+    end
+end
 local function receive(payload, sender)
     if string.sub(payload, 1, 3) == "EV~" then
         local ev = C.deserialize(string.sub(payload, 4))
@@ -284,8 +308,7 @@ local function receive(payload, sender)
             warned = true
             C.update_available = {version = ver, from = sender}
             if EGM.Fire then EGM.Fire("UPDATE", ver) end
-            if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[ErrorGuildMarket]|r A newer version is available: " .. ver ..
-                " (" .. sender .. " uses it). You have " .. (EGM.VERSION or "?") .. ".") end
+            C.updateAlert(ver)
         end
         if p[1] == "HI" and target == "" and proto == (EGM.PROTO or 1) then hello("HI", sender) end
     elseif p[1] == "WANT" and table.getn(p) == 4 then
@@ -408,6 +431,7 @@ C.start = C.init -- core/init.lua may explicitly start communication.
 function C.update(dt)
     local now = GetTime()
     if started then W.update(now) end
+    C.updateTick(now)
     if started and loginAt and now >= loginAt then
         loginAt = nil; hello("HI"); electionAt = now + 3; firstElection = true
     end

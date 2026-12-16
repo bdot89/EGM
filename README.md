@@ -1,6 +1,6 @@
 # ErrorGuildMarket
 
-> **Credits:** ErrorGuildMarket was created by **ShempError**. This is a fork; the 0.3.0 guild bank features are by **bdot89**.
+> **Credits:** ErrorGuildMarket was originally made by **ShempError**. This is a fork; the guild bank features (0.3.0 on) are by **bdot89**.
 
 Commands use the short form: `/egm`. The addon folder stays `EGM`, so updates keep your saved data.
 
@@ -19,6 +19,15 @@ Every tab and every workflow step by step, with pictures.
 > **Early test version.** ErrorGuildMarket is new, so use it at your own risk. It only works between members of the same
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
+
+## What's new in 0.4.0 · 2026-12-16: sell to the bank, guild prices, update alerts
+
+- **Told when you are out of date.** The guild bot announces the newest release; an older EGM shows it in the middle of the screen, says in the chat where to get it, and turns the version in the window title red.
+- **Sell to the guild bank.** Browse > **Sell to Orders** shows what the bank (and guildmates) want, what you get, the AH % and the total. Press **Deliver**.
+- **Guild Bank page for officers:** what the bank buys, at what % of the AH price, and its gold limits.
+- **Guild AH prices** for items aux has not scanned, from the guild bot, marked "(guild)".
+- **Browse counts and alerts:** "+n" and a glow on lists with new entries; a gold coin while the bank is buying.
+- A new look, and Browse squared up. Full list in the [changelog](CHANGELOG.md).
 
 ## What's new in 0.3.0 · 2026-12-15: the guild bank
 

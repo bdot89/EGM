@@ -248,7 +248,15 @@ local function create()
     -- "EGM - Error Guild Market v0.3.1" on the left, "Error Guild Market" in the middle, as in the pictures
     title:ClearAllPoints()
     title:SetPoint("LEFT", win, "TOPLEFT", 64, -16)
-    title:SetText("|cffefe0c0EGM|r |cffefe0c0-|r |cffd9806aError Guild Market|r  |cff8c8780v" .. (EGM.VERSION or "") .. "|r")
+    -- (16 Dec 2026) out of date: the version shows red with the new number, so the window itself says it
+    local function titleText()
+      local u = EGM.Comm and EGM.Comm.update_available
+      return "|cffefe0c0EGM|r |cffefe0c0-|r |cffd9806aError Guild Market|r  " .. (u
+        and ("|cffff4040v" .. (EGM.VERSION or "") .. " (" .. u.version .. " is out!)|r")
+        or ("|cff8c8780v" .. (EGM.VERSION or "") .. "|r"))
+    end
+    title:SetText(titleText())
+    EGM.On("UPDATE", function() if title then title:SetText(titleText()) end end)
     local mid = frame:CreateFontString("EGMFrameTitleMid", "ARTWORK", "GameFontNormal")
     mid:SetPoint("CENTER", win, "TOP", 40, -16)
     mid:SetText("|cffe8c8a0Error Guild Market|r")
