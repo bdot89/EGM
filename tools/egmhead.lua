@@ -3,6 +3,7 @@
 -- gets: which orders the bank owes (EGM's own Orders / Bank / Autopilot code, nothing re-written), and each buyer's
 -- order-list letter. Usage:
 --   lua5.1 egmhead.lua <EGM folder> <bank char> <guild> <journal> <firsthand ids> <roster> [own ids] [ship file]
+--     [list file] [buy file] [pay file]     ("-" for any one not given before a later one)
 --     journal        one event per line in EGM's wire form (the chat bot's logs/egm-journal.txt); several files joined by "|"
 --     firsthand ids  one event id per line: the chat bot heard it from the event's own char (else it counts as relayed)
 --     roster         name<TAB>rank index<TAB>rank name, one member per line
@@ -69,7 +70,7 @@ DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 UIParent = CreateFrame()
 
 local files = { "core/util.lua", "core/db.lua", "core/journal.lua", "core/orders.lua", "core/bank.lua", "comm/roster.lua",
-  "comm/comm.lua", "mail/autopilot.lua" }
+  "comm/comm.lua", "mail/autopilot.lua", "mail/inbox.lua" }
 for _, f in ipairs(files) do
   local chunk, err = loadfile(dir .. "/" .. f)
   if not chunk then out("ERR", "load " .. f .. ": " .. tostring(err)); os.exit(1) end
@@ -186,6 +187,7 @@ end
 -- At most LIST_MAX changes a run, the rest next run. Output: EVL <event id> <wire> per event to broadcast, in order,
 -- then LSUM <new> <changed> <cancelled> <kept> <left for next run>, and LERR <item> <why> for refusals.
 local listFile = arg[9]
+if listFile == "-" then listFile = nil end
 if listFile then
   local LIST_MAX = 60
   local want, disc = {}, nil
@@ -262,4 +264,135 @@ if listFile then
   end
   for _, e in ipairs(events) do out("EVL", e.id, e.wire) end
   out("LSUM", made, changed, cancelled, kept, left)
+end
+
+-- ---------------------------------------------------------------- B7: the bank's buy orders (16 Dec 2026)
+-- buy file (10th argument): what the buyer character (the first bank character) should be buying,
+--   GOLD<TAB>copper                               what all its open buy orders together may cost (gold above what it
+--                                                 keeps, and at most the day's buying budget)
+--   item<TAB>need<TAB>price<TAB>stack<TAB>name    the officers' item: how many the bank characters lack (target minus
+--                                                 held), the unit price (pct of the AH median)
+-- What is already on its way (sent to the bank, not yet paid) comes off the need. Then with EGM's own order code
+-- (O.create / O.edit / O.cancel, as a member's Buy tab does): an item without an open order gets one for 7 days; an order
+-- whose open amount or price differs, or that ends within 2 days, is replaced; an order no longer wanted (or a second
+-- one, or one forged in the bank's name) is cancelled. Orders only, never purchases from a listing (no seller).
+-- Output: EVB <event id> <wire> per event to broadcast, in order; BLIVE <item> <open> <price> <name> per open order
+-- after it; BSUM <new> <changed> <cancelled> <kept> <left>; BERR <item> <why>.
+local buyFile = arg[10]
+if buyFile == "-" then buyFile = nil end
+if buyFile then
+  local BUY_MAX = 40
+  local want, gold = {}, 0
+  for _, l in ipairs(lines(buyFile)) do
+    local g = string.match(l, "^GOLD\t(%d+)$")
+    if g then gold = tonumber(g)
+    else
+      local item, need, price, stack, name = string.match(l, "^(%d+)\t(%d+)\t(%d+)\t(%d+)\t(.+)$")
+      if item then want[tonumber(item)] = { need = tonumber(need), price = tonumber(price), stack = tonumber(stack), name = name } end
+    end
+  end
+  GetMoney = function() return gold end
+  local events = {}
+  EGM.Comm.broadcast = function(ev)
+    local w = EGM.Comm.serialize(ev)
+    if w then table.insert(events, { id = ev.id, wire = w }) end
+  end
+  local now = EGM.Util.now()
+  -- the bank's own buy orders (no seller) by item; what is on its way to it on any of them
+  local have, items, transit = {}, {}, {}
+  for _, o in ipairs(EGM.Orders.list()) do
+    if o.buyer == bank and not o.seller and not o.mats then
+      local it = tonumber(o.item)
+      transit[it] = (transit[it] or 0) + (o.transit or 0)
+      if o.state == "open" or o.state == "transit" then
+        if not have[it] then have[it] = {}; table.insert(items, it) end
+        table.insert(have[it], o)
+      end
+    end
+  end
+  for it in pairs(want) do if not have[it] then table.insert(items, it) end end
+  table.sort(items)
+  local made, changed, cancelled, kept, left = 0, 0, 0, 0, 0
+  local function room() return made + changed + cancelled < BUY_MAX end
+  local function try(it, ok, err) if not ok then out("BERR", it, err or "?") end return ok end
+  -- cancels first, so their gold is free for the new and changed orders
+  local plan = {}
+  for _, it in ipairs(items) do
+    local w, os_ = want[it], have[it] or {}
+    table.sort(os_, function(a, b)
+      if (a.suspect and true or false) ~= (b.suspect and true or false) then return not a.suspect end
+      return (a.created or 0) > (b.created or 0)
+    end)
+    local open = w and math.max(0, w.need - (transit[it] or 0)) or 0
+    local keep = (open > 0 and os_[1] and not os_[1].suspect) and os_[1] or nil
+    for i = 1, table.getn(os_) do
+      if os_[i] ~= keep then
+        if room() then if try(it, EGM.Orders.cancel(os_[i].oid)) then cancelled = cancelled + 1 end else left = left + 1 end
+      end
+    end
+    if open > 0 then table.insert(plan, { it = it, w = w, open = math.min(open, 10000), keep = keep }) end
+  end
+  -- as many as the gold still covers (the officers' budget may be smaller than all the item targets together)
+  local function fits(p, freed)
+    local q = math.min(p.open, math.floor(((EGM.Budget.available() or 0) + (freed or 0)) / p.w.price))
+    if q < p.open then out("BERR", p.it, "only " .. math.max(q, 0) .. " of " .. p.open .. " ordered: not enough gold left for buying") end
+    return math.max(q, 0)
+  end
+  for _, p in ipairs(plan) do
+    local k = p.keep
+    if not k then
+      p.open = fits(p)
+      if p.open < 1 then left = left + 1
+      elseif room() then
+        if try(p.it, EGM.Orders.create(p.it, p.w.name, nil, p.w.stack, p.w.price, p.open, 168)) then made = made + 1 end
+      else left = left + 1 end
+    else
+      local q = fits(p, k.price * k.open)
+      if k.open == q and k.price == p.w.price and (k.exp or 0) - now >= 2 * 86400 then kept = kept + 1
+      elseif q < 1 then
+        if room() then if try(p.it, EGM.Orders.cancel(k.oid)) then cancelled = cancelled + 1 end else left = left + 1 end
+      elseif room() then
+        if try(p.it, EGM.Orders.edit(k.oid, p.w.price, q, 168)) then changed = changed + 1 end
+      else left = left + 1 end
+    end
+  end
+  for _, e in ipairs(events) do out("EVB", e.id, e.wire) end
+  for _, o in ipairs(EGM.Orders.list()) do
+    if o.buyer == bank and not o.seller and not o.mats and (o.state == "open" or o.state == "transit") then
+      out("BLIVE", o.item, o.open, o.price, o.name or "?")
+    end
+  end
+  out("BSUM", made, changed, cancelled, kept, left)
+end
+
+-- ---------------------------------------------------------------- B7: is this C.O.D. a delivery to the bank? (16 Dec 2026)
+-- pay file (11th argument): one line per C.O.D. mail in the bank character's mailbox,
+--   mail id<TAB>sender<TAB>subject<TAB>item name<TAB>count<TAB>cod
+-- Checked with EGM's own rule for a delivery (Mail.validate, what a member's mailbox shows as Verified):
+--   PAYV <mail id> <status> <why> <oid> <sid>      status Verified / Mismatch / Unknown / Paid / Returned / NotEGM
+-- and for each Verified one the SHIP_PAID the bank's EGM would emit once it is paid (broadcast only after the server took
+-- the payment):  PAYEV <mail id> <event id> <wire>
+local payFile = arg[11]
+if payFile == "-" then payFile = nil end
+if payFile then
+  for _, l in ipairs(lines(payFile)) do
+    local id, sender, subject, name, count, cod = string.match(l, "^(%d+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(%d+)\t(%d+)$")
+    if id then
+      local oid, sid, sq = EGM.Mail.parseSubject(subject)
+      local o = oid and EGM.Orders.get(oid)
+      if not oid then out("PAYV", id, "NotEGM", "not an EGM subject", "", "")
+      elseif not o or o.buyer ~= bank then out("PAYV", id, "NotEGM", o and "order of " .. tostring(o.buyer) or "unknown order", oid, sid)
+      else
+        local e = { oid = oid, sid = sid, cod = tonumber(cod), sender = sender, name = name, qty = tonumber(count), subjQty = sq, hasItem = true }
+        local status, why = EGM.Mail.validate(e)
+        out("PAYV", id, status, why or "", oid, sid)
+        if status == "Verified" then
+          local ev = { id = EGM.Util.newId("E"), t = "SHIP_PAID", o = bank, at = EGM.Util.now(),
+            d = { sid = sid, oid = oid, from = sender, qty = e.qty, cod = e.cod } }
+          local wire = EGM.Comm.serialize(ev)
+          if wire then out("PAYEV", id, ev.id, wire) end
+        end
+      end
+    end
+  end
 end
