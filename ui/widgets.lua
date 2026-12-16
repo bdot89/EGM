@@ -126,9 +126,16 @@ end
 -- the Auction House price as tooltip lines (source: aux-addon)
 function K.ahLines(tt, id)
   local r = EGM.Util.ahLookup(id)
+  if r and r.kind == "guild" then   -- aux has nothing today: the guild bot's AH median (comm/ahshare.lua)
+    tt:AddLine("Auction House (guild prices)", 1, 0.82, 0)
+    tt:AddDoubleLine("AH median (guild)", EGM.Util.moneyPlain(r.price), 1, 1, 1, 1, 1, 1)
+    if r.points then tt:AddDoubleLine("AH offers", r.points, 1, 1, 1, 1, 1, 1) end
+    if r.age then tt:AddDoubleLine("Prices from", EGM.Util.ahAgeText(r.age) .. " ago", 1, 1, 1, 1, 1, 1) end
+    return r
+  end
   tt:AddLine("Auction House (aux-addon)", 1, 0.82, 0)
   if not r then
-    tt:AddLine((EGM.Util.ahAPI() and "No price recorded for this item yet." or "aux-addon not loaded: no AH data."), 0.62, 0.62, 0.62)
+    tt:AddLine((EGM.Util.ahAPI() and "No price recorded for this item yet." or "No AH price for this item yet (no aux-addon, and none from the guild)."), 0.62, 0.62, 0.62)
     return nil
   end
   if r.kind == "today" then tt:AddDoubleLine("Lowest unit buyout today", EGM.Util.moneyPlain(r.price), 1, 1, 1, 1, 1, 1)

@@ -23,7 +23,7 @@ local B = {
 local W = B.w
 local VIEWS = { { "all", "All" }, { "buy", "Sell to Orders" }, { "sale", "For Sale" }, { "bank", "Guild Bank" }, { "craft", "Crafting" }, { "incoming", "Incoming C.O.D." } }
 -- Unit Price is wider than the rest: a guild bank row adds the rank discount ("-15%") after the price
-local COLS = { { "kind", "Type", 56 }, { "name", "Item", 152 }, { "buyer", "Player", 80 }, { "online", "Status", 58 }, { "price", "Price Each", 100 },
+local COLS = { { "kind", "Type", 56 }, { "name", "Item", 163 }, { "buyer", "Player", 80 }, { "online", "Status", 58 }, { "price", "Price Each", 100 },
   { "open", "Qty", 40 }, { "can", "Action", 68 }, { "exp", "Expires", 56 } }
 -- the price column says whose side it is: in Sell to Orders and Crafting you get it, in For Sale and Guild Bank you pay it
 local PRICE_HEAD = { buy = "You Get", craft = "You Get", sale = "You Pay", bank = "You Pay" }
@@ -36,7 +36,7 @@ local function priceHeads()
 end
 -- Sell to Orders (user: "add the AH price % next to you get ... a total price for all 200"): every row is Wanted, so Type
 -- goes; the price is set against the AH, Qty becomes Wanted, the total for all of them; Expires is in the row's tooltip
-local BUY_COLS = { { "name", "Item", 160 }, { "buyer", "Player", 74 }, { "online", "Status", 50 }, { "price", "You Get", 84 },
+local BUY_COLS = { { "name", "Item", 171 }, { "buyer", "Player", 74 }, { "online", "Status", 50 }, { "price", "You Get", 84 },
   { "pct", "AH %", 40, "RIGHT" }, { "open", "Wanted", 46, "RIGHT" }, { "total", "Total", 74, "RIGHT" }, { "can", "Action", 82 } }
 local BUY_TIP = {
   { "Item", "The item they want. Hover a row for the item's tooltip and the details. Hold Shift for guild market numbers." },
@@ -785,7 +785,7 @@ local function buildLeft(f)
 end
 
 local function buildList(f)
-  B.list = K.list({ name = "EGMFrameBrowse", parent = f, x = 186, headY = -82, rowY = -106, cols = COLS, rows = ROWS, rowH = ROW_H, scrollRight = 797, iconCol = 2,
+  B.list = K.list({ name = "EGMFrameBrowse", parent = f, x = 190, headY = -82, rowY = -106, cols = COLS, rows = ROWS, rowH = ROW_H, scrollRight = 789, iconCol = 2,
     key = function(e) return e.id end,
     sort = { kind = function(e) return KIND_RANK[tag(e)] or 0 end, name = function(e) return string.lower(e.name or "") end,
       buyer = function(e) return string.lower(e.buyer or "") end, online = function(e) return e.online and 1 or 0 end,
@@ -804,7 +804,8 @@ end
 -- detail panel (15 Dec 2026, user: "a better layout in terms of choosing how many of an item we want to buy ... all the data
 -- easy to see ... hover over tooltips explaining everything"): the selected row's item, how many, and the price worked out
 -- line by line. Every part explains itself on hover.
-local PX, PY, PW, PH = 186, -297 - TALLER, 611, 82
+-- square in the list box (187..814, bottom -444): 3 px in on both sides like the list above, 3 px under the last row
+local PX, PY, PW, PH = 190, -296 - TALLER, 621, 82
 -- an invisible hover area over a text: font strings take no mouse. spec() is built at hover time (the data changes).
 local P_ = {}  -- the panel's widgets
 local function hot(name, parent, region, spec)
@@ -1078,7 +1079,7 @@ local function buildBar(f)
   W.pay = K.bar("EGMFrameBrowsePayBtn", f, 80, "Pay", W.payAll, 0, { title = "Pay", help = "Pays the selected mail. Asks first; the reason is shown when it is not verified." },
     function() local d = selectedMail(); if d then P.payClick(d) end end)
   W.status = f:CreateFontString("EGMFrameBrowseDeliveryStatus", "OVERLAY", "GameFontHighlightSmall")
-  W.status:SetPoint("TOPLEFT", f, "TOPLEFT", 192, -384 - TALLER)
+  W.status:SetPoint("TOPLEFT", f, "TOPLEFT", 196, -387 - TALLER)   -- centred between the box (-412) and the list box bottom (-444)
   W.status:SetWidth(600); W.status:SetHeight(14); W.status:SetJustifyH("LEFT")
   W.status:SetText("")
 end

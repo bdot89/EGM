@@ -22,7 +22,7 @@ function EGM.UI.statLines(kind, item, add, e)
   end
   if c and kind ~= "craft" and c.minPrice and c.maxPrice and (c.n or 0) >= 3 then line("Paid so far (" .. c.n .. " deliveries)", mp(c.minPrice) .. " to " .. mp(c.maxPrice)) end
   if ah and kind ~= "craft" then
-    line("Auction House" .. (ah.kind == "last" and (" (" .. EGM.Util.ahAgeText(ah.age) .. " old)") or ""), mp(ah.price))
+    line("Auction House" .. (ah.kind == "last" and (" (" .. EGM.Util.ahAgeText(ah.age) .. " old)") or ah.kind == "guild" and " (guild median)" or ""), mp(ah.price))
     if kind == "browse" and e and e.price and e.price > 0 and ah.price > 0 and not e.mats then
       local d = math.floor((e.price - ah.price) * 100 / ah.price + (e.price >= ah.price and 0.5 or -0.5))
       line("This price against the AH", (d > 0 and "+" or "") .. d .. "%")
