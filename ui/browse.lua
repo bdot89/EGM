@@ -8,7 +8,8 @@ local A = EGM.UI.A
 local P = {}                 -- public API
 EGM.UI.Browse = P
 
-local ROWS, ROW_H = 11, 17   -- under the list: the detail panel of the selected row, then the status line
+local ROWS, ROW_H = 13, 17   -- under the list: the detail panel of the selected row, then the status line
+local TALLER = 34            -- Browse makes the window this much taller (frame.lua): two more rows
 local B = {
   frame = nil, w = {}, list = nil,
   filter = { item = "", buyer = "", onlineOnly = false, deliverableOnly = false, hideOwn = false, view = "all", cat = nil, sub = nil },
@@ -20,17 +21,40 @@ local B = {
   sorts = {},
 }
 local W = B.w
-local VIEWS = { { "all", "All" }, { "buy", "Buy Orders" }, { "sale", "For Sale" }, { "bank", "Guild Bank" }, { "craft", "Crafting" }, { "incoming", "Incoming C.O.D." } }
+local VIEWS = { { "all", "All" }, { "buy", "Sell to Orders" }, { "sale", "For Sale" }, { "bank", "Guild Bank" }, { "craft", "Crafting" }, { "incoming", "Incoming C.O.D." } }
 -- Unit Price is wider than the rest: a guild bank row adds the rank discount ("-15%") after the price
-local COLS = { { "kind", "Type", 56 }, { "name", "Item", 152 }, { "buyer", "Player", 80 }, { "online", "Status", 58 }, { "price", "Your Price", 100 },
+local COLS = { { "kind", "Type", 56 }, { "name", "Item", 152 }, { "buyer", "Player", 80 }, { "online", "Status", 58 }, { "price", "Price Each", 100 },
   { "open", "Qty", 40 }, { "can", "Action", 68 }, { "exp", "Expires", 56 } }
+-- the price column says whose side it is: in Sell to Orders and Crafting you get it, in For Sale and Guild Bank you pay it
+local PRICE_HEAD = { buy = "You Get", craft = "You Get", sale = "You Pay", bank = "You Pay" }
+local function priceHeads()
+  local label = PRICE_HEAD[B.filter.view]
+  if not label then return nil end
+  local out = {}
+  for i = 1, table.getn(COLS) do out[i] = { COLS[i][1], i == 5 and label or COLS[i][2], COLS[i][3] } end
+  return out
+end
+-- Sell to Orders (user: "add the AH price % next to you get ... a total price for all 200"): every row is Wanted, so Type
+-- goes; the price is set against the AH, Qty becomes Wanted, the total for all of them; Expires is in the row's tooltip
+local BUY_COLS = { { "name", "Item", 160 }, { "buyer", "Player", 74 }, { "online", "Status", 50 }, { "price", "You Get", 84 },
+  { "pct", "AH %", 40, "RIGHT" }, { "open", "Wanted", 46, "RIGHT" }, { "total", "Total", 74, "RIGHT" }, { "can", "Action", 82 } }
+local BUY_TIP = {
+  { "Item", "The item they want. Hover a row for the item's tooltip and the details. Hold Shift for guild market numbers." },
+  { "Player", "Who wants it." },
+  { "Status", "Online / Offline: whether that player is in game now. Bank = a guild bank character: it pays on its next run, logged in or not." },
+  { "You Get", "What you are paid for each one you deliver." },
+  { "AH %", "You Get set against the Auction House price (aux). Green: 90% or more, about what the AH pays. Grey: under 60%. Empty: no AH price known." },
+  { "Wanted", "How many they still want." },
+  { "Total", "What you get for all of them: You Get x Wanted." },
+  { "Action", "Deliver n: you have n in your bags and can mail them now by C.O.D. You have 0: you carry none." },
+}
 -- what each column means (header tooltips)
 local COL_TIP = {
   { "Type", "Wanted = a buy order (someone wants it). For Sale = a player sells it. Bank = the Guild Bank sells it at the AH median, with your rank's discount. Crafting = someone wants it made." },
   { "Item", "The item. Hover a row for the item's tooltip and the details. Hold Shift for guild market numbers." },
   { "Player", "Who wants it, or who sells it. Guild Bank = one of the bank characters; they all share one stock." },
-  { "Status", "Online / Offline: whether that player is in game now. The Guild Bank is always Open: it serves orders on its next run, logged in or not." },
-  { "Your Price", "The price per item for you. On Guild Bank rows it already includes your rank's discount (the green -%)." },
+  { "Status", "Online / Offline: whether that player is in game now. Bank = a guild bank character: it buys and sells on its next run, logged in or not." },
+  { "Price Each", "The price per item. On Wanted rows it is what you get for each one you deliver; on For Sale rows what you pay. On Guild Bank rows it already includes your rank's discount (the green -%)." },
   { "Qty", "How many are still wanted, or still for sale." },
   { "Action", "What you can do with the row: Buy, Deliver (you have it in your bags) or Craft." },
   { "Expires", "Time left before the order or listing ends. The Guild Bank renews its listings before they run out." },
@@ -104,8 +128,12 @@ local function can(e)
   if e.own then return "-", K.GREY, 0 end
   if e.kind == "sale" then
     local n = e.open
-    if EGM.Budget and EGM.Budget.blocked() then return "blocked", K.GREY, 1 end
-    local left = EGM.Budget and EGM.Budget.available() or 0
+    if memo.blocked == nil then   -- once per refresh, not per listing
+      memo.blocked = EGM.Budget and EGM.Budget.blocked() and true or false
+      memo.left = EGM.Budget and EGM.Budget.available() or 0
+    end
+    if memo.blocked then return "blocked", K.GREY, 1 end
+    local left = memo.left
     if e.price > 0 then n = math.min(n, math.floor(math.max(0, left) / e.price)) end
     if n < 1 then return "no gold", K.GREY, 1 end
     return "Buy " .. n, K.GREEN, 200 + n / 100000
@@ -129,6 +157,8 @@ local function orderEntry(o)
   e.total = e.open * e.price
   e.canCraft = e.craft and not o.seller and not own and canCraft(o.item)
   e.offer = not own and myOfferOn(o) or nil
+  -- a guild bank character's order: it pays on its next run, logged in or not ("Online only" keeps it)
+  if EGM.Bank and EGM.Bank.listed and EGM.Bank.listed(o.buyer) then e.bankBuyer, e.online = true, true end
   e.canText, e.canColor, e.canRank = can(e)
   return e
 end
@@ -147,10 +177,14 @@ local function saleEntry(l)
   return e
 end
 
+-- the filter texts in lower case, made again only when they change
+local low = { item = "", itemL = "", buyer = "", buyerL = "" }
 local function passes(name, player, isOnline)
   local f = B.filter
-  if f.item ~= "" and not string.find(string.lower(name or ""), string.lower(f.item), 1, true) then return false end
-  if f.buyer ~= "" and not string.find(string.lower(player or ""), string.lower(f.buyer), 1, true) then return false end
+  if f.item ~= low.item then low.item, low.itemL = f.item, string.lower(f.item) end
+  if f.buyer ~= low.buyer then low.buyer, low.buyerL = f.buyer, string.lower(f.buyer) end
+  if f.item ~= "" and not string.find(string.lower(name or ""), low.itemL, 1, true) then return false end
+  if f.buyer ~= "" and not string.find(string.lower(player or ""), low.buyerL, 1, true) then return false end
   if f.onlineOnly and not isOnline then return false end
   return true
 end
@@ -370,7 +404,7 @@ local function statusCell(e)
     return "|cff69ccf0Reserved|r"
   end
   if e.own then return "|cff69ccf0Yours|r" end
-  if e.bank then return K.GREEN .. "Open|r" end
+  if e.bank or e.bankBuyer then return K.GREEN .. "Bank|r" end
   if e.online then return K.GREEN .. "Online|r" end
   return "|cff888888Offline|r"
 end
@@ -379,7 +413,38 @@ local function nameCell(e)
   if e.mats then s = s .. " |cffffb03f+M|r" end
   return s
 end
+-- the row's price as a share of the AH price (aux, looked up once per item and refresh); nil without an AH price
+local function ahPct(e)
+  if not (e and e.item and e.price) then return nil end
+  memo.ah = memo.ah or {}
+  local v = memo.ah[e.item]
+  if v == nil then
+    local r = EGM.Util.ahLookup and EGM.Util.ahLookup(e.item)
+    v = r and tonumber(r.price) or false
+    memo.ah[e.item] = v
+  end
+  if not v or v <= 0 then return nil end
+  return math.floor(e.price * 100 / v + 0.5)
+end
+-- Sell to Orders: Item | Player | Status | You Get | AH % | Wanted | Total | Action (BUY_COLS)
+local function fillBuy(e, cells)
+  local g = e.own and K.GREY or ""
+  local close = e.own and "|r" or ""
+  cells[1]:SetText(e.own and (K.GREY .. e.name .. (e.mats and " +M" or "") .. "|r") or nameCell(e))
+  cells[2]:SetText(g .. e.buyer .. close)
+  cells[3]:SetText(statusCell(e))
+  cells[4]:SetText(e.own and (K.GREY .. mp(e.price) .. "|r") or K.cell(e.price))
+  local pct = ahPct(e)
+  local pc = (not pct and "") or (e.own and K.GREY) or (pct >= 90 and K.GREEN) or (pct >= 60 and K.WHITE) or K.GREY
+  cells[5]:SetText(pct and (pc .. pct .. "%|r") or "")
+  cells[6]:SetText(g .. e.open .. close)
+  cells[7]:SetText(e.own and (K.GREY .. mp(e.price * e.open) .. "|r") or K.cell(e.price * e.open))
+  if e.own then cells[8]:SetText(K.GREY .. "yours|r")
+  elseif e.canText == "-" then cells[8]:SetText(K.GREY .. "You have " .. (e.bags or 0) .. "|r")
+  else cells[8]:SetText(e.canColor .. e.canText .. "|r") end
+end
 local function fill(e, cells)
+  if not e.mail and B.filter.view == "buy" then fillBuy(e, cells); return end
   if e.mail then
     cells[1]:SetText((STATUS_COLOR[e.status] or "|cff888888") .. e.status .. "|r")
     cells[2]:SetText(K.item(e.item, e.name))
@@ -562,6 +627,7 @@ update = function()
   end
   if inc then
     if not selectedMail() then B.incoming = B.mails[1] and B.mails[1].id or nil end
+    B.list.setLayout(nil)
     B.list.setHeads({ { nil, "Status" }, { nil, "Item" }, { nil, "From" }, { nil, "Online" }, { nil, "C.O.D." }, { nil, "Qty" }, { nil, "You can" }, { nil, "Order" } })
     B.list.sel = B.incoming
     local keepKey = B.list.sortKey
@@ -571,7 +637,8 @@ update = function()
     B.list.empty:SetText("")
   else
     keepSelection()
-    B.list.setHeads(nil)
+    if B.filter.view == "buy" then B.list.setLayout(BUY_COLS, 1); B.list.setHeads(BUY_COLS)
+    else B.list.setLayout(nil); B.list.setHeads(priceHeads()) end
     B.list.sel = B.lid or B.oid
     B.list.setData(B.orders)
     local any = B.filter.item ~= "" or B.filter.buyer ~= "" or B.filter.onlineOnly or B.filter.deliverableOnly or B.filter.hideOwn or B.filter.cat
@@ -596,9 +663,11 @@ end
 -- widgets ----------------------------------------------------------------------------------------------------------------
 local function buildTop(f)
   K.label(f, "GameFontHighlightSmall", 80, -41, "Item Name")
-  W.item = K.box("EGMFrameBrowseFilterItem", f, 180, 84, -56, false, function() B.filter.item = W.item:GetText() or ""; update() end)
+  -- typing a word repaints once, 0.15 s after the last letter starts a burst
+  local typed = EGM.Soon and EGM.Soon(function() update() end, 0.15) or function() update() end
+  W.item = K.box("EGMFrameBrowseFilterItem", f, 180, 84, -56, false, function() B.filter.item = W.item:GetText() or ""; typed() end)
   K.label(f, "GameFontHighlightSmall", 280, -41, "Player")
-  W.buyer = K.box("EGMFrameBrowseFilterBuyer", f, 140, 284, -56, false, function() B.filter.buyer = W.buyer:GetText() or ""; update() end)
+  W.buyer = K.box("EGMFrameBrowseFilterBuyer", f, 140, 284, -56, false, function() B.filter.buyer = W.buyer:GetText() or ""; typed() end)
   -- the checkboxes stand in the top bar again: the left column holds the categories
   local function toggle(key) return function() return B.filter[key] end, function(v) B.filter[key] = v; update() end end
   local g, s = toggle("onlineOnly")
@@ -628,7 +697,7 @@ local function buildTop(f)
   end)
 end
 
-local VIEW_TIP = { all = "Everything on the guild market: buy orders, items for sale and crafting requests.", buy = "What guild members want to buy. Deliver it by C.O.D. or offer another price.",
+local VIEW_TIP = { all = "Everything on the guild market: buy orders, items for sale and crafting requests.", buy = "Sell to guild members: what they want to buy. Deliver it by C.O.D. and get the price shown, or offer another price.",
   sale = "What guild members sell, the guild bank included. Buy reserves it for you.",
   bank = "What the guild bank sells, at the price of your guild rank (a discount off the AH median). It sends your order by C.O.D. on its next run.",
   craft = "What guild members want crafted. Claim it when you know the recipe, or deliver the finished item.",
@@ -645,7 +714,7 @@ local function buildLeft(f)
     prev = b
   end
   -- AH categories under the views, each with the number of entries in it; a click on a category opens its sub-categories
-  local CROWS, CH = 8, 16
+  local CROWS, CH = 10, 16 -- two more than fit before the window grew (TALLER)
   K.caption("EGMBrowseCatCaption", f, "Categories", 101, -242)
   local c = CreateFrame("Frame", "EGMFrameBrowseCats", f)
   c:SetPoint("TOPLEFT", f, "TOPLEFT", 23, -258)
@@ -720,8 +789,9 @@ local function buildList(f)
     key = function(e) return e.id end,
     sort = { kind = function(e) return KIND_RANK[tag(e)] or 0 end, name = function(e) return string.lower(e.name or "") end,
       buyer = function(e) return string.lower(e.buyer or "") end, online = function(e) return e.online and 1 or 0 end,
-      price = function(e) return e.price end, open = function(e) return e.open end, can = function(e) return e.canRank or 0 end, exp = function(e) return e.exp or 0 end },
-    desc = { online = true, price = true, open = true, can = true },
+      price = function(e) return e.price end, open = function(e) return e.open end, can = function(e) return e.canRank or 0 end, exp = function(e) return e.exp or 0 end,
+      pct = function(e) return ahPct(e) or -1 end, total = function(e) return (e.price or 0) * (e.open or 0) end },
+    desc = { online = true, price = true, open = true, can = true, pct = true, total = true },
     fill = fill,
     onSelect = function(id, e)
       if e and e.mail then B.incoming = id; B.note = nil
@@ -734,7 +804,7 @@ end
 -- detail panel (15 Dec 2026, user: "a better layout in terms of choosing how many of an item we want to buy ... all the data
 -- easy to see ... hover over tooltips explaining everything"): the selected row's item, how many, and the price worked out
 -- line by line. Every part explains itself on hover.
-local PX, PY, PW, PH = 186, -297, 611, 82
+local PX, PY, PW, PH = 186, -297 - TALLER, 611, 82
 -- an invisible hover area over a text: font strings take no mouse. spec() is built at hover time (the data changes).
 local P_ = {}  -- the panel's widgets
 local function hot(name, parent, region, spec)
@@ -915,6 +985,7 @@ updatePanel = function(e, sale, inc)
   if not has then
     P_.hint:Show()
     P_.hint:SetText(inc and "Incoming C.O.D. mails: select one, then Pay. Pay Verified pays every mail that fits its order."
+      or B.filter.view == "buy" and "Pick an order you can fill: Deliver mails it by C.O.D., and you are paid when the buyer collects it."
       or "Select a row in the list: the item, how many you want and the price worked out show here.")
     return
   end
@@ -1007,7 +1078,7 @@ local function buildBar(f)
   W.pay = K.bar("EGMFrameBrowsePayBtn", f, 80, "Pay", W.payAll, 0, { title = "Pay", help = "Pays the selected mail. Asks first; the reason is shown when it is not verified." },
     function() local d = selectedMail(); if d then P.payClick(d) end end)
   W.status = f:CreateFontString("EGMFrameBrowseDeliveryStatus", "OVERLAY", "GameFontHighlightSmall")
-  W.status:SetPoint("TOPLEFT", f, "TOPLEFT", 192, -384)
+  W.status:SetPoint("TOPLEFT", f, "TOPLEFT", 192, -384 - TALLER)
   W.status:SetWidth(600); W.status:SetHeight(14); W.status:SetJustifyH("LEFT")
   W.status:SetText("")
 end
@@ -1027,7 +1098,7 @@ function P.build(parent)
   for i = 1, table.getn(B.list.heads) do
     local h, n = B.list.heads[i], i
     h:SetScript("OnEnter", function()
-      local t = COL_TIP[n]
+      local t = (B.filter.view == "buy" and BUY_TIP or COL_TIP)[n]
       if isIncoming() then t = { "Incoming C.O.D.", "Mails waiting for you to pay: status (Verified = fits your order), item, sender, C.O.D. and amount." } end
       if t then K.tip(h, "ANCHOR_TOP", { title = t[1], help = t[2] .. " Click to sort; click again to reverse." }) end
     end)
@@ -1240,3 +1311,4 @@ end
 P.widgets, P.state = W, B
 
 EGM.UI.registerTab(1, P.build, update, "Browse")
+if EGM.UI.setTabExtra then EGM.UI.setTabExtra(1, TALLER) end

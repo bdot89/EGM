@@ -46,6 +46,41 @@ function EGM.Fire(name, a1, a2, a3)
   end
 end
 
+-- Coalescing (0.3.2): EGM.Soon(fn, delay) returns a function that, however often it is called, runs fn ONCE, <delay> seconds
+-- (default: the next frame) after the first call. A sync brings hundreds of journal events a second and one loot fires
+-- BAG_UPDATE for every bag: listeners that only repaint or recount need to do it once per burst, not once per event.
+-- The driver frame is hidden (no OnUpdate cost) while nothing is waiting.
+local soonList, soonN, soonDriver = {}, 0, nil
+local function soonTick()
+  local now, i = GetTime(), 1
+  while i <= soonN do
+    local s = soonList[i]
+    if now >= s.due then
+      s.waiting = false
+      soonList[i] = soonList[soonN]; soonList[soonN] = nil; soonN = soonN - 1
+      local ok, err = pcall(s.fn)
+      if not ok and EGM.debug and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("ErrorGuildMarket error (soon): " .. tostring(err)) end
+    else
+      i = i + 1
+    end
+  end
+  if soonN == 0 and soonDriver then soonDriver:Hide() end
+end
+function EGM.Soon(fn, delay)
+  local s = { fn = fn, delay = delay or 0, waiting = false }
+  return function()
+    if s.waiting then return end
+    if not (CreateFrame and GetTime) then fn(); return end -- outside the game (tests): at once
+    if not soonDriver then
+      soonDriver = CreateFrame("Frame", "EGMSoonFrame")
+      soonDriver:SetScript("OnUpdate", soonTick)
+    end
+    s.waiting = true; s.due = GetTime() + s.delay
+    soonN = soonN + 1; soonList[soonN] = s
+    soonDriver:Show()
+  end
+end
+
 -- UI scale ----------------------------------------------------------------------------------------
 U.SCALE_MIN, U.SCALE_MAX, U.SCALE_STEP, U.SCALE_DEFAULT = 0.7, 1.3, 0.05, 1
 -- clamp to [MIN, MAX] and snap to STEP; anything that is not a number falls back to the default

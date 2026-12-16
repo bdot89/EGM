@@ -4,6 +4,7 @@
 
 - **Browse: Auction House categories.** The left column lists the categories of what is shown (Weapon, Armor, Consumable, Trade Goods, Recipe, Reagent, ...) with the number of entries in each. Click one to see only those; a category with + opens its sub-categories (Potions, Herbs, Cloth, ...), each with its own number. Scroll with the mouse wheel. Items the client has never seen are under Other until seen once; after that EGM remembers their category.
 - The three filter checkboxes moved back to the top bar, next to the search boxes.
+- **Faster.** Work that ran once per event now runs once per burst. A loot or bag move counts the bags and the bank once instead of once per bag. Item counts read the bags once per frame instead of once per item, so Browse with hundreds of rows no longer walks your bags hundreds of times per repaint. Guild members logging in or out no longer rebuild the order book. The status line no longer scans the whole journal twice a second. The shared journal file (SuperWoW) no longer re-encodes every event every 5 seconds. The money you have tied up in orders is worked out once per repaint, and Supplies plans a kit in one pass over your orders. What EGM shows and sends is unchanged.
 
 ## 0.3.0 - 2026-12-15 (guild bank)
 

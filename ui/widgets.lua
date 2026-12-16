@@ -189,6 +189,7 @@ function K.box(name, parent, w, x, y, numeric, onChange, onEnter)
   if onChange then e:SetScript("OnTextChanged", onChange) end
   e:SetScript("OnEnterPressed", function() if onEnter then onEnter() end this:ClearFocus() end)
   e:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+  if K.Skin then K.Skin.box(e) end
   return e
 end
 
@@ -217,6 +218,7 @@ function K.button(name, parent, w, label, tip, onClick)
   cover:SetScript("OnLeave", K.hideTip)
   cover:EnableMouse(false)
   b.cover = cover
+  if K.Skin then K.Skin.button(b) end
   return b
 end
 function K.setBtn(b, on, why)
@@ -253,6 +255,7 @@ function K.close(name, parent)
   b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 14)
   b:SetText("Close")
   b:SetScript("OnClick", function() EGM.UI.hide() end)
+  if K.Skin then K.Skin.button(b, "danger") end
   return b
 end
 function K.bar(name, parent, w, label, anchor, ax, tip, onClick)
@@ -395,11 +398,13 @@ function EGM.UI.filterButton(parent, name, labelText, anchorTo, x, y, onClick)
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
   hl:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
   hl:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+  btn._hlTex = hl
   local lbl = btn:CreateFontString(name .. "Text", "OVERLAY", "GameFontNormalSmall")
   lbl:SetPoint("LEFT", btn, "LEFT", 8, 0)
   lbl:SetJustifyH("LEFT")
   lbl:SetText(labelText)
   btn._label = lbl
+  if K.Skin then K.Skin.filter(btn) end
   btn:SetScript("OnClick", function()
     if PlaySound then PlaySound("igMainMenuOptionCheckBoxOn") end
     if onClick then onClick() end
@@ -408,12 +413,13 @@ function EGM.UI.filterButton(parent, name, labelText, anchorTo, x, y, onClick)
 end
 -- buttons that switch the list of a tab: between the title and the column heads of the Auction art
 function K.viewButton(parent, name, label, x, onClick)
-  local b = EGM.UI.filterButton(parent, name, label, nil, x, -33, onClick)
+  local b = EGM.UI.filterButton(parent, name, label, nil, x, -32, onClick)
   b:SetHeight(17)
   return b
 end
 -- black under a dialog: the background of the dialog art lets the list shine through
 function K.solid(f)
+  if K.Skin then return K.Skin.dialog(f) end   -- the pictures' window art instead of the dialog box
   local t = f:CreateTexture(nil, "BACKGROUND")
   t:SetTexture("Interface\\Buttons\\WHITE8X8")
   t:SetVertexColor(0.04, 0.04, 0.04, 1)
@@ -426,6 +432,7 @@ function K.inset(name, parent, x, y, w, h)
   local f = CreateFrame("Frame", name, parent)
   f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   f:SetWidth(w); f:SetHeight(h)
+  if K.Skin then f._nine = K.Skin.nine(f, "list", "BACKGROUND", 10) return f end
   f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12,
     insets = { left = 3, right = 3, top = 3, bottom = 3 } })
   f:SetBackdropColor(0, 0, 0, 1)
@@ -434,7 +441,9 @@ function K.inset(name, parent, x, y, w, h)
 end
 function K.markFilter(btn, on)
   btn._checked = on and true or false
-  if on then btn._selTex:Show(); btn._label:SetTextColor(1, 1, 1) else btn._selTex:Hide(); btn._label:SetTextColor(1, 0.82, 0) end
+  local tc = K.Skin and K.Skin.C.text or { 1, 0.82, 0 }
+  if on then btn._selTex:Show(); btn._label:SetTextColor(1, 1, 1) else btn._selTex:Hide(); btn._label:SetTextColor(tc[1], tc[2], tc[3]) end
+  if btn._selLine then if on then btn._selLine:Show() else btn._selLine:Hide() end end
 end
 
 -- lists ----------------------------------------------------------------------------------------------------------
@@ -461,6 +470,7 @@ function K.header(name, parent, label, x, y, w, onClick)
   fs:SetPoint("LEFT", hb, "LEFT", 5, 0)
   fs:SetText(label)
   hb._label = fs
+  if K.Skin then K.Skin.header(hb, lt, mt, rt, hl) end
   if onClick then hb:SetScript("OnClick", function() onClick() end) end
   return hb
 end
@@ -501,6 +511,7 @@ function K.list(s)
     local n = i
     l.heads[i] = K.header(s.name .. "Head" .. i, p, s.cols[i][2], x, s.headY, s.cols[i][3] + (i < table.getn(s.cols) and 2 or 0),
       function() local c = (l.cols or s.cols)[n]; l.sortBy(c and c[1]) end)
+    if i == 1 and l.heads[i]._sep then l.heads[i]._sep:Hide() end   -- no line at the list's own edge
     x = x + s.cols[i][3]
   end
   local width = x - s.x
@@ -539,6 +550,7 @@ function K.list(s)
       cx = cx + w
     end
     if s.noIcon then r.icon:Hide() end
+    if K.Skin then K.Skin.row(r, i) end
     r.entry = false -- false, not nil: frame fields read as nil in the client
     r:SetScript("OnClick", function()
       if r.entry then l.select(s.key(r.entry), r.entry) end
@@ -561,6 +573,37 @@ function K.list(s)
 
   -- another set of columns headers for a while (search results): { {key, label}, ... } or nil
   function l.setHeads(cols) l.cols = cols end
+  -- other columns with other widths (same count, same total width), e.g. for one view of a tab: { {key, label, w[, justify]} }
+  -- and the column with the icon; nil puts the list's own columns back. Headers, cells and the icon move; fill() decides
+  -- what each cell shows.
+  local layout = nil
+  function l.setLayout(cols, iconCol)
+    if layout == cols then return end
+    layout = cols
+    l.cols = cols
+    local cs = cols or s.cols
+    local ic = cols and (iconCol or 1) or (s.iconCol or 1)
+    local n, hx = table.getn(cs), s.x
+    for i = 1, n do
+      local h = l.heads[i]
+      h:ClearAllPoints(); h:SetPoint("TOPLEFT", p, "TOPLEFT", hx, s.headY)
+      h:SetWidth(cs[i][3] + (i < n and 2 or 0))
+      hx = hx + cs[i][3]
+    end
+    for k = 1, s.rows do
+      local r, cx = l.rows[k], 0
+      for c = 1, n do
+        local fs, w, inset = r.cells[c], cs[c][3], 2
+        if c == ic and not s.noIcon then
+          r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", r, "LEFT", cx + 1, 0)
+          inset = s.rowH + 1
+        end
+        fs:ClearAllPoints(); fs:SetPoint("LEFT", r, "LEFT", cx + inset, 0)
+        fs:SetWidth(w - inset - 3); fs:SetJustifyH(cs[c][4] or "LEFT")
+        cx = cx + w
+      end
+    end
+  end
   function l.setVisible(n) l.visible = n; l.scroll:SetHeight(n * s.rowH) end
   function l.draw()
     local n = table.getn(l.shown)
@@ -578,7 +621,9 @@ function K.list(s)
         s.fill(e, r.cells, r)
         local tex = e.tex
         if not s.noIcon then r.icon:SetTexture(tex or K.NOTEX) end
-        if l.sel ~= nil and s.key(e) == l.sel then r.selBg:Show() else r.selBg:Hide() end
+        local on = l.sel ~= nil and s.key(e) == l.sel
+        if on then r.selBg:Show() else r.selBg:Hide() end
+        if r.selLine then if on then r.selLine:Show() else r.selLine:Hide() end end
         r:Show()
       else r.entry = false; r:Hide() end
     end
@@ -589,10 +634,10 @@ function K.list(s)
     for i = 1, table.getn(l.data) do out[i] = l.data[i] end
     local f = l.sortKey and s.sort and s.sort[l.sortKey]
     if f then
-      local pos = {}
-      for i = 1, table.getn(out) do pos[out[i]] = i end
+      local pos, kv = {}, {}   -- the sort key once per entry, not twice per comparison
+      for i = 1, table.getn(out) do pos[out[i]] = i; kv[out[i]] = f(out[i]) end
       table.sort(out, function(a, b)
-        local va, vb = f(a), f(b)
+        local va, vb = kv[a], kv[b]
         if va ~= vb then
           if l.asc then return va < vb end
           return va > vb

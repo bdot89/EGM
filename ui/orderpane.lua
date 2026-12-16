@@ -143,6 +143,7 @@ function EGM.UI.orderPane(s)
         p.offerOff = 0
         update()
       end)
+      if c == 1 and W.oheads[c]._sep then W.oheads[c]._sep:Hide() end
       x = x + OCOLS[c][2]
     end
   end

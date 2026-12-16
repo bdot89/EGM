@@ -65,6 +65,7 @@ local function checkClock(ev, from)
 end
 
 function J.load()
+  J.version = (J.version or 0) + 1
   index, orderIds, listIds = {}, {}, {}
   clockOrigins, clockCount = {}, 0
   J.resetWitness()
@@ -89,6 +90,8 @@ end
 -- shape check + who may say what (the origin must be the char the event is about)
 local function shortStr(v, max) return type(v) == "string" and v ~= "" and string.len(v) <= max end
 -- item names are shown as they are: no "|" (colors, links) and no control characters
+local NUMERIC = { "item", "price", "qty", "hours", "exp", "stack", "cod", "active" } -- numeric fields (one table, not one per check)
+local NUMERIC_N = 8
 local function plainName(v) return shortStr(v, 64) and not string.find(v, "[|%c]") end
 local IDS = { "oid", "sid", "buyer", "seller", "lid", "bid", "prev", "noid", "to", "from" }
 valid = function(ev)
@@ -112,9 +115,8 @@ valid = function(ev)
     end
   end
   -- Keep 0.1.8 acceptance, excluding only non-finite numeric fields (also wire strings).
-  local fields = { "item", "price", "qty", "hours", "exp", "stack", "cod", "active" }
-  for i = 1, table.getn(fields) do
-    local n = tonumber(d[fields[i]])
+  for i = 1, NUMERIC_N do
+    local n = tonumber(d[NUMERIC[i]])
     if n and not EGM.Util.finite(n) then return nil end
   end
   if ev.t == "ORDER_CREATED" then
@@ -295,7 +297,8 @@ function J.denied(ev)
   return witnessLive and ev.relay ~= nil and ev.o ~= EGM.Util.player() and disputed[ev.id] ~= nil and disputed[ev.id] == J.witness()
 end
 function J.confirmed(ev)
-  local x = ev.relay and copies[key(ev.id, ev.t)]
+  if not ev.relay or not next(copies) then return nil end -- speed: the order rebuild asks for every event
+  local x = copies[key(ev.id, ev.t)]
   return x and x.by == J.witness() and x.ev or nil
 end
 -- what counts for a stored entry: the witness's copy if there is one, else the entry itself
@@ -351,6 +354,8 @@ function J.add(ev, from, trusted)
       ((have.relay and ev.o == have.o and ev.t == have.t) or (ev.o ~= have.o and valid(ev) and takesBack(ev, have))) and
       valid(ev) and J.allowed(ev) then
       have.o, have.t, have.at, have.d = ev.o, ev.t, ev.at, ev.d
+      J.forgetWire(have)
+      J.version = J.version + 1
       have.relay = nil
       copies[key(ev.id, ev.t)], disputed[ev.id] = nil, nil
       remember(ev)
@@ -406,15 +411,30 @@ end
 
 function J.all() return events() end
 -- count and newest time of the legacy (ext = false) or the 0.2.0 (ext = true) events: what HI/PING resp. XS report
+-- 0.3.2 speed: the sync status asks twice a second and every peer's HI/PING asks too. The answer is kept until the journal
+-- changes (another list, another length, an event replaced) or an event that was too far ahead of the clock becomes plausible.
+local sumMemo = {}
+J.version = 0
 function J.summary(ext)
-  local list, n, newest = events(), 0, 0
-  for i = 1, table.getn(list) do
+  local list, k = events(), ext and true or false
+  local len, nowT = table.getn(list), EGM.Util.now()
+  local m = sumMemo[k]
+  if m and m.list == list and m.len == len and m.ver == J.version and nowT + J.FUTURE < m.nextFuture and nowT >= m.at then
+    return m.n, m.newest
+  end
+  local n, newest, nextFuture = 0, 0, 1e308
+  local hi = nowT + J.FUTURE
+  for i = 1, len do
     local ev = list[i]
-    if (EXT[ev.t] and true or false) == (ext and true or false) then
+    if (EXT[ev.t] and true or false) == k then
       n = n + 1
-      if ev.at > newest and J.plausible(ev.at) then newest = ev.at end
+      local at = ev.at
+      if at > hi then
+        if at < nextFuture then nextFuture = at end
+      elseif at > newest and at >= J.FLOOR then newest = at end
     end
   end
+  sumMemo[k] = { list = list, len = len, ver = J.version, nextFuture = nextFuture, at = nowT, n = n, newest = newest }
   return n, newest
 end
 function J.has(id) return held(id) and true or false end
@@ -470,6 +490,11 @@ function J.importLocal()
   return new
 end
 
+-- each event's wire form, kept for the export (0.3.2 speed: the export every 5 s used to re-encode the whole journal). Stored
+-- events change only where an origin's own copy replaces a relayed one (J.add): that drops the cached form.
+local wireOf = setmetatable({}, { __mode = "k" })
+function J.forgetWire(ev) if ev then wireOf[ev] = nil else wireOf = setmetatable({}, { __mode = "k" }) end end
+
 -- write the current guild journal to the local share file
 function J.exportLocal()
   J.shareDirty = false
@@ -478,7 +503,8 @@ function J.exportLocal()
   local out, list = { "EGM-JOURNAL 1" }, events()
   for i = 1, table.getn(list) do
     local ev = list[i]
-    local w = ser(ev)
+    local w = wireOf[ev]
+    if not w then w = ser(ev); if w then wireOf[ev] = w end end
     if w then table.insert(out, (ev.relay and "R" or "F") .. w) end
   end
   local ok = pcall(ExportFile, shareName, table.concat(out, "\n"))

@@ -242,7 +242,7 @@ local function attachAndSend()
   if SendMailFrame and not SendMailFrame:IsVisible() and MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
   if EGM.Util.real("GetSendMailItem") and EGM.Util.real("GetSendMailItem")() then return false, "Send mail already has an attachment" end
   attachErr = nil
-  EGM.Util.real("PickupContainerItem")(b, s)
+  EGM.Util.real("PickupContainerItem")(b, s); if EGM.Bags.forgetSlots then EGM.Bags.forgetSlots() end
   EGM.Util.real("ClickSendMailItemButton")()
   -- refused: the stack goes back; its UI_ERROR_MESSAGE arrives after this script, so the stop waits a moment for the reason
   if CursorHasItem and CursorHasItem() then ClearCursor(); phase = "attachfail"; timer = 0; return true end
@@ -265,7 +265,7 @@ local function nextMail()
   cur = m
   if m.fbag then
     EGM.Util.real("SplitContainerItem")(m.bag, m.slot, m.qty)
-    EGM.Util.real("PickupContainerItem")(m.fbag, m.fslot)
+    EGM.Util.real("PickupContainerItem")(m.fbag, m.fslot); if EGM.Bags.forgetSlots then EGM.Bags.forgetSlots() end
     phase = "split"; timer = 0
   else
     local ok, e = attachAndSend()

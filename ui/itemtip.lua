@@ -51,7 +51,7 @@ local function rebuild()
 end
 function T.invalidate() dirty = true end
 EGM.On("STATE", T.invalidate)
-EGM.On("ROSTER", T.invalidate)
+EGM.On("ROSTER", function(structural) if structural ~= false then T.invalidate() end end) -- not for a login/logout
 
 -- { {text, r, g, b}, ... } for an item (id, or name when only the name is known); empty table = nothing to show
 function T.lines(id, name)

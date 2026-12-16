@@ -25,6 +25,7 @@ mail\inbox.lua
 mail\autopilot.lua
 ui\frame.lua
 ui\widgets.lua
+ui\skin.lua
 ui\statlines.lua
 ui\actions.lua
 ui\form.lua
@@ -37,6 +38,7 @@ ui\craft.lua
 ui\supplies.lua
 ui\stats.lua
 ui\options.lua
+ui\bankadmin.lua
 ui\minimap.lua
 ui\itemtip.lua
 core\notify.lua

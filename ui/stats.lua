@@ -11,10 +11,10 @@ EGM.StatsTab = T
 local ROWS, ROW_H = 17, 17
 local NBARS = 10
 local STEP = 150          -- units per frame, see core/stats.lua (a full guild journal is done in well under a second)
-local X0 = 186            -- left edge of the table, like Browse
+local X0 = 190            -- left edge of the table: 3 px inside the list box (187..814), as on its right (811)
 -- columns: the figure, the guild's half, your half
-local LABEL_X, LABEL_W = 194, 148
-local HALF = { { x = 346, w = 220 }, { x = 572, w = 222 } }
+local LABEL_X, LABEL_W = 198, 144
+local HALF = { { x = 346, w = 232 }, { x = 578, w = 233 } }   -- the halves touch: their lines fall on the header edges (346, 578, 810)
 local VAL_W, N_W = 118, 90
 local VIEWS = {
   { "overview", "Overview", "The most important figures." },
@@ -102,7 +102,7 @@ local function setHead(i, x, w, text)
   local h = W.heads[i]
   if not text then h:Hide(); return end
   h:ClearAllPoints()
-  h:SetPoint("TOPLEFT", W.f, "TOPLEFT", x, -82)
+  h:SetPoint("TOPLEFT", W.f, "TOPLEFT", x, -79)
   if WhoFrameColumn_SetWidth then WhoFrameColumn_SetWidth(w, h) else h:SetWidth(w) end
   h:SetText(text)
   h:Show()
@@ -119,9 +119,9 @@ function T.paintHeads()
   elseif T.view == "goods" then first = T.drill and EGM.StatCalc.groupName(T.drill) or "Group"
   elseif T.view == "prices" then first = "Item" end
   local guild = EGM.DB and EGM.DB.guildName and EGM.DB.guildName()
-  setHead(1, X0, 158, first)
-  setHead(2, 342, 228, "EGM total" .. (guild and ("  <" .. T.cut(guild, 18) .. ">") or ""))
-  setHead(3, 568, 229, "You  (" .. EGM.Util.player() .. ")")
+  setHead(1, X0, 157, first)
+  setHead(2, 346, 233, "EGM total" .. (guild and ("  <" .. T.cut(guild, 18) .. ">") or ""))
+  setHead(3, 578, 233, "You  (" .. EGM.Util.player() .. ")")
   for i = 4, n do setHead(i) end
 end
 -- scale under the bars: 0 to 100 % for shares, 0 to the largest value for gold
@@ -155,7 +155,7 @@ local function fillSide(c, cell)
   c.value:SetText((cell.few and GREY or "") .. (cell.text or "") .. (cell.few and "|r" or ""))
   c.n:SetText(cell.n or "")
   if cell.frac and cell.frac > 0 then
-    c.bar:SetWidth(math.max(2, cell.frac * (c.w - 2)))
+    c.bar:SetWidth(math.max(2, cell.frac * (c.w - 3)))   -- stops 1 px before the next line
     c.bar:Show()
   end
 end
@@ -405,8 +405,8 @@ end
 
 local function buildRow(i)
   local r = CreateFrame("Button", "EGMStatsRow" .. i, W.f)
-  r:SetWidth(606); r:SetHeight(ROW_H)
-  r:SetPoint("TOPLEFT", W.f, "TOPLEFT", X0 + 4, -105 - (i - 1) * ROW_H)
+  r:SetWidth(617); r:SetHeight(ROW_H)
+  r:SetPoint("TOPLEFT", W.f, "TOPLEFT", X0 + 4, -103 - (i - 1) * ROW_H)
   local base = X0 + 4
   local hl = r:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\Buttons\\UI-Listbox-Highlight2")
@@ -416,8 +416,8 @@ local function buildRow(i)
   r.line = r:CreateTexture(nil, "BACKGROUND")
   r.line:SetTexture("Interface\\Buttons\\WHITE8X8")
   r.line:SetVertexColor(1, 0.82, 0, 0.25)
-  r.line:SetWidth(600); r.line:SetHeight(1)
-  r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 2, 1)
+  r.line:SetWidth(621); r.line:SetHeight(1)   -- 190..810: the full width under the headers
+  r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", X0 - (X0 + 4), 1)
   r.label = r:CreateFontString("EGMStatsRow" .. i .. "Label", "OVERLAY", "GameFontHighlightSmall")
   r.label:SetPoint("LEFT", r, "LEFT", LABEL_X - base, 0)
   r.label:SetWidth(LABEL_W); r.label:SetHeight(12); r.label:SetJustifyH("LEFT")
@@ -456,15 +456,16 @@ end
 function T.buildTable()
   for i = 1, table.getn(CASE_COLS) do
     local h = CreateFrame("Button", "EGMStatsHead" .. i, W.f, "WhoFrameColumnHeaderTemplate")
-    h:SetPoint("TOPLEFT", W.f, "TOPLEFT", X0, -82)
+    h:SetPoint("TOPLEFT", W.f, "TOPLEFT", X0, -79)
     local n = i
     h:SetScript("OnClick", function() T.sortBy(n) end)
     W.heads[i] = h
+    if EGM.UI.K.Skin then EGM.UI.K.Skin.colHead(h, i == 1) end
   end
   for i = 1, ROWS do buildRow(i) end
   W.scroll = CreateFrame("ScrollFrame", "EGMStatsScroll", W.f, "FauxScrollFrameTemplate")
-  W.scroll:SetPoint("TOPLEFT", W.f, "TOPLEFT", X0, -105)
-  W.scroll:SetPoint("TOPRIGHT", W.f, "TOPLEFT", 797, -105)
+  W.scroll:SetPoint("TOPLEFT", W.f, "TOPLEFT", X0, -103)
+  W.scroll:SetPoint("TOPRIGHT", W.f, "TOPLEFT", 789, -103)   -- its bar (+6, 16 wide) ends at 811, inside the box
   W.scroll:SetHeight(ROWS * ROW_H)
   W.scroll:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(ROW_H, T.paint) end)
   W.note = fsAt(W.f, "GameFontNormal", 200, -130, 560, "EGMStatsNote")
@@ -473,11 +474,11 @@ function T.buildTable()
     local h, a = HALF[k], { line = {} }
     local just = { "LEFT", "CENTER", "RIGHT" }
     for i = 1, 3 do
-      local x = h.x + (i - 1) * h.w / 2
+      local x = h.x + math.floor((i - 1) * h.w / 2)
       local l = W.f:CreateTexture(nil, "BACKGROUND")
       l:SetTexture("Interface\\Buttons\\WHITE8X8"); l:SetVertexColor(1, 1, 1, 0.12)
       l:SetWidth(1); l:SetHeight(ROWS * ROW_H)
-      l:SetPoint("TOPLEFT", W.f, "TOPLEFT", math.min(x, h.x + h.w - 1), -105)
+      l:SetPoint("TOPLEFT", W.f, "TOPLEFT", (k == 2 and i == 3) and (h.x + h.w - 1) or x, -103)
       a.line[i] = l
       local fs = W.f:CreateFontString("EGMStatsAxis" .. k .. "_" .. i, "ARTWORK", "GameFontDisableSmall")
       fs:SetWidth(72); fs:SetHeight(12); fs:SetJustifyH(just[i])

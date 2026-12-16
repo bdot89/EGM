@@ -30,8 +30,10 @@ function R.isBankChar(name) return type(name) == "string" and bankChars[string.l
 function R.bankChars() local out = {}; for _, n in pairs(bankChars) do table.insert(out, n) end; table.sort(out); return out end
 local elapsed = 0
 local function now() return GetTime() end
-local function fire()
-    if EGM.Fire then EGM.Fire("ROSTER") end
+-- ROSTER carries "structural": false when only someone's online status changed (logins and logouts), so listeners that
+-- depend on members, ranks or bank characters only (the order book) need not rebuild (0.3.2 speed)
+local function fire(structural)
+    if EGM.Fire then EGM.Fire("ROSTER", structural ~= false) end
 end
 function R.refresh()
     if EGM.DB and EGM.DB.switch then EGM.DB.switch() end
@@ -47,15 +49,17 @@ function R.refresh()
             if rankIndex then rk[name] = rankIndex; if rank then rn[rankIndex] = rank end end
         end
     end
-    local changed = false
+    local changed, structural = false, false
     local name
-    for name in pairs(members) do if not m[name] or online[name] ~= o[name] then changed = true end end
+    for name in pairs(members) do
+        if not m[name] then structural = true elseif online[name] ~= o[name] then changed = true end
+    end
     -- a rank change also changes guild bank prices: orders are rebuilt on ROSTER
-    for name in pairs(m) do if not members[name] or ranks[name] ~= rk[name] then changed = true end end
+    for name in pairs(m) do if not members[name] or ranks[name] ~= rk[name] then structural = true end end
     -- so does a change of the guild bank characters
-    if readBankChars() then changed = true end
+    if readBankChars() then structural = true end
     members, online, ranks, rankNames = m, o, rk, rn
-    if changed then fire() end
+    if structural or changed then fire(structural) end
 end
 -- class colors (1.12 has no RAID_CLASS_COLORS); keys are the English class names the guild roster returns
 local CLASS_HEX = { Warrior = "c79c6e", Paladin = "f58cba", Hunter = "abd473", Rogue = "fff569", Priest = "ffffff",
@@ -82,7 +86,7 @@ function R.notePeer(name)
     local fresh = not seen[name] or now() - seen[name] > 180
     seen[name] = now()
     if members[name] and not online[name] then online[name] = true; fresh = true end
-    if fresh then fire() end
+    if fresh then fire(false) end
 end
 function R.peers()
     local result, name, at = {}, nil, nil
@@ -107,7 +111,7 @@ function R.system(msg)
     local name, state = b or a, true
     if not name then _, _, name = string.find(msg, OFFLINE_P); state = nil end
     if not name or not members[name] then return end
-    if online[name] ~= state then online[name] = state; fire() end
+    if online[name] ~= state then online[name] = state; fire(false) end
     if GuildRoster then GuildRoster() end
 end
 function R.init()
@@ -134,5 +138,5 @@ frame:SetScript("OnUpdate", function()
     for name, at in pairs(seen) do
         if now() - at > 180 then seen[name] = nil; changed = true end
     end
-    if changed then fire() end
+    if changed then fire(false) end -- EGM peers that went quiet
 end)

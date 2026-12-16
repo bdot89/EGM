@@ -22,9 +22,11 @@ local function stamp()
     return time()
 end
 local function escape(s)
+    if not string.find(s, "[^%w%._%-]") then return s end -- most fields need nothing (speed; the same result)
     return (string.gsub(s, "([^%w%._%-])", function(c) return string.format("%%%02X", string.byte(c)) end))
 end
 local function unescape(s)
+    if not string.find(s, "%", 1, true) then return s end -- nothing escaped (speed; the same result)
     local rest = string.gsub(s, "%%[%x][%x]", "")
     if string.find(rest, "%", 1, true) then return nil end
     return (string.gsub(s, "%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))

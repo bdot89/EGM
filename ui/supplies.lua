@@ -716,7 +716,11 @@ end
 
 function S.buildTable()
   W.heads, W.rows = {}, {}
-  for i = 1, 7 do W.heads[i] = header(i, 219 + COLS[i], COLS[i + 1] - COLS[i] + 2, "") end
+  for i = 1, 7 do
+    -- the last column reaches the list box's right side (811), as far in as the first starts from its left (219 vs 216)
+    W.heads[i] = header(i, 219 + COLS[i], i == 7 and (811 - 219 - COLS[i]) or (COLS[i + 1] - COLS[i] + 2), "")
+    if K.Skin then K.Skin.colHead(W.heads[i], i == 1) end
+  end
   for i = 1, ROWS do
     local r = CreateFrame("Button", "EGMSuppliesRow" .. i, f)
     r:SetWidth(540); r:SetHeight(ROW_H)

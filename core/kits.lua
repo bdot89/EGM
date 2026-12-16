@@ -81,16 +81,18 @@ function K.priceFor(e)
 end
 
 -- units of item this char already ordered and still gets (own orders: open + on the way and still payable)
-function K.ordered(item)
-  local me, sum = EGM.Util.player(), 0
+-- all items at once: item -> units (0.3.2 speed: a kit asked once per item, each a walk over all orders)
+function K.orderedAll()
+  local me, out = EGM.Util.player(), {}
   local list = EGM.Orders.list()
   for i = 1, table.getn(list) do
     local o = list[i]
     -- deliveries already on their way count even when their order expired or was cancelled: those mails stay valid
-    if o.buyer == me and o.item == item and not o.suspect then sum = sum + o.open + EGM.Orders.due(o) end
+    if o.buyer == me and not o.suspect then out[o.item] = (out[o.item] or 0) + o.open + EGM.Orders.due(o) end
   end
-  return sum
+  return out
 end
+function K.ordered(item) return K.orderedAll()[item] or 0 end
 
 -- what Restock would order. rows {item, name, tex, want, bags, bank, ordered, need, price, src, cost}; total = cost of all
 -- rows with a price; missing = rows that need something but have no price
@@ -98,12 +100,13 @@ function K.plan(kit)
   if type(kit) == "string" then kit = K.get(kit) end
   if not kit then return nil, "Unknown kit." end
   local rows, total, missing = {}, 0, 0
+  local orderedBy = K.orderedAll()
   for i = 1, table.getn(kit.items) do
     local e = kit.items[i]
     local bags = EGM.Bags and EGM.Bags.countAll and EGM.Bags.countAll(e.item) or 0
     local bank = 0
     if kit.bank and EGM.Bags and EGM.Bags.bankCount then bank = EGM.Bags.bankCount(e.item) end
-    local ordered = K.ordered(e.item)
+    local ordered = orderedBy[e.item] or 0
     local need = math.max(0, e.qty - bags - bank - ordered)
     local price, src = K.priceFor(e)
     local r = { item = e.item, name = e.name, tex = e.tex, want = e.qty, bags = bags, bank = bank, ordered = ordered, need = need,

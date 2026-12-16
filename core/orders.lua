@@ -11,7 +11,7 @@ O.RESERVE_HOURS = 48        -- a purchase from a listing / an accepted offer wai
 local CARRY = { "seller", "lid", "bid", "craft", "mats", "made", "matlist" }
 
 function O.invalidate() built = false end
-EGM.On("ROSTER", function() built = false end)
+EGM.On("ROSTER", function(structural) if structural ~= false then built = false end end) -- not for logins/logouts
 
 -- within the same second a creation comes before what refers to it (an edit or accept stores several events at once)
 local FIRST = { ORDER_CREATED = 0, LIST_CREATED = 0 }
@@ -753,14 +753,21 @@ function O.lastFor(item)
 end
 
 -- budget: real gold minus what own orders may still cost (open rest + sent and still payable) ----------------------
+-- 0.3.2 speed: Browse asks for every row of a repaint. The sum is kept for the frame it was made in (the same order book,
+-- the same second, no inbox change in between), so every answer is what a fresh count gives.
+local commitMemo = nil
 function B.committed()
   ensure()
+  local t, nowT = GetTime and GetTime() or 0, EGM.Util.now()
+  local m = commitMemo
+  if m and m.list == list and m.t == t and m.now == nowT then return m.sum end
   local me, sum = EGM.Util.player(), 0
   for i = 1, table.getn(list) do
     local o = list[i]
     -- an order someone else brought in this char's name (perhaps forged) must not lock the budget
     if o.buyer == me and not o.suspect then sum = sum + o.price * (o.open + due(o)) end
   end
+  commitMemo = { list = list, t = t, now = nowT, sum = sum }
   return sum
 end
 function B.available() return (GetMoney() or 0) - B.committed() end
@@ -869,7 +876,7 @@ function B.blocks()
   return out
 end
 -- what the inbox found changed
-function B.changed() blocksMemo = nil end
+function B.changed() blocksMemo = nil; commitMemo = nil end
 -- nil, or why this char may not create orders now, in one line
 function B.blocked()
   local l = B.blocks()

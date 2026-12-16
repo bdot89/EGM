@@ -13,6 +13,30 @@ local function idFromLink(link)
   return id and tonumber(id) or nil
 end
 
+-- Speed (0.3.2): which item lies in which slot of bags 0-4, read once per frame instead of once per item asked about (Browse
+-- asks for every order's item on every repaint: ~100 slots x 200 items of link reads and parses). Only the slot -> item map
+-- is kept, and only for the frame it was read in (or until a BAG_UPDATE): counts, locks and soulbound are still read live
+-- from the matching slots, so every answer is the same as a fresh walk.
+local idx, idxAt = nil, nil
+local function slotsOf(item)
+  local now = GetTime and GetTime() or 0
+  if not idx or idxAt ~= now then
+    idx, idxAt = {}, now
+    for bag = 0, 4 do
+      local n = GetContainerNumSlots(bag) or 0
+      for slot = 1, n do
+        local id = idFromLink(GetContainerItemLink(bag, slot))
+        if id then
+          local l = idx[id]
+          if not l then l = {}; idx[id] = l end
+          table.insert(l, bag * 100 + slot)
+        end
+      end
+    end
+  end
+  return idx[item]
+end
+function B.forgetSlots() idx = nil end
 -- a soulbound stack can never be mailed (ERR_MAIL_BOUND_ITEM). Only equippable items get bound in bags (equipped once, or a
 -- bind-on-pickup copy), so only those are read from a hidden tooltip; trade goods never are.
 local scan
@@ -41,17 +65,15 @@ function B.stacks(item)
   local out, bound = {}, 0
   item = tonumber(item)
   if not item then return out, 0 end
-  for bag = 0, 4 do
-    local n = GetContainerNumSlots(bag) or 0
-    for slot = 1, n do
-      local link = GetContainerItemLink(bag, slot)
-      if link and idFromLink(link) == item then
-        local _, count, locked = EGM.Util.real("GetContainerItemInfo")(bag, slot)
-        if count and not locked then
-          if B.isBound(bag, slot) then bound = bound + 1
-          else table.insert(out, { bag = bag, slot = slot, count = count }) end
-        end
-      end
+  local l = slotsOf(item)
+  if not l then return out, 0 end
+  local info = EGM.Util.real("GetContainerItemInfo")
+  for i = 1, table.getn(l) do
+    local bag, slot = math.floor(l[i] / 100), math.mod(l[i], 100)
+    local _, count, locked = info(bag, slot)
+    if count and not locked then
+      if B.isBound(bag, slot) then bound = bound + 1
+      else table.insert(out, { bag = bag, slot = slot, count = count }) end
     end
   end
   return out, bound
@@ -80,15 +102,12 @@ function B.countAll(item)
   item = tonumber(item)
   if not item then return 0 end
   local total = 0
-  for bag = 0, 4 do
-    local n = GetContainerNumSlots(bag) or 0
-    for slot = 1, n do
-      local link = GetContainerItemLink(bag, slot)
-      if link and idFromLink(link) == item then
-        local _, count = EGM.Util.real("GetContainerItemInfo")(bag, slot)
-        total = total + (count or 0)
-      end
-    end
+  local l = slotsOf(item)
+  if not l then return 0 end
+  local info = EGM.Util.real("GetContainerItemInfo")
+  for i = 1, table.getn(l) do
+    local _, count = info(math.floor(l[i] / 100), math.mod(l[i], 100))
+    total = total + (count or 0)
   end
   return total
 end
@@ -124,10 +143,13 @@ if CreateFrame then
   f:RegisterEvent("BANKFRAME_OPENED")
   f:RegisterEvent("BANKFRAME_CLOSED")
   f:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+  -- one loot / bag move fires BAG_UPDATE for every bag it touches: count the bank and tell the listeners once per burst
+  local rescan = EGM.Soon(function() if bankOpen then pcall(B.scanBank) end end) -- next frame: before the bank can close
+  local bagsChanged = EGM.Soon(function() if EGM.Fire then EGM.Fire("BAGS") end end, 0.1)
   f:SetScript("OnEvent", function()
     if event == "BANKFRAME_OPENED" then bankOpen = true; pcall(B.scanBank); return end
     if event == "BANKFRAME_CLOSED" then bankOpen = false; return end
-    if bankOpen then pcall(B.scanBank) end
-    if event == "BAG_UPDATE" and EGM.Fire then EGM.Fire("BAGS") end
+    if bankOpen then rescan() end
+    if event == "BAG_UPDATE" then B.forgetSlots(); bagsChanged() end
   end)
 end
