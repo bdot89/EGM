@@ -158,8 +158,13 @@ function U.ahLookup(id)
     end
     return nil
   end)
-  if ok then return res end
-  return nil
+  if not ok then res = nil end
+  -- (16 Dec 2026) no scan of today: the guild bot's AH median (comm/ahshare.lua) comes before an older aux record, and
+  -- stands in when aux has nothing or is not installed. kind "guild": points = AH offers behind the median.
+  if res and res.kind == "today" then return res end
+  local g = EGM.AHShare and EGM.AHShare.get and EGM.AHShare.get(id)
+  if g then return { kind = "guild", price = g.p, points = g.n or 0, age = math.max(0, U.now() - (g.at or U.now())) } end
+  return res
 end
 function U.ahAgeText(s)
   s = s or 0
@@ -171,6 +176,7 @@ end
 function U.ahText(r)
   if not r then return "|cff9d9d9d-|r" end
   if r.kind == "last" then return U.money(r.price) .. " |cff9d9d9d(" .. U.ahAgeText(r.age) .. ")|r" end
+  if r.kind == "guild" then return U.money(r.price) .. " |cff9d9d9d(guild)|r" end
   return U.money(r.price)
 end
 

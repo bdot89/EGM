@@ -19,6 +19,7 @@ core\route.lua
 core\stats.lua
 comm\roster.lua
 comm\comm.lua
+comm\ahshare.lua
 mail\bags.lua
 mail\send.lua
 mail\inbox.lua
