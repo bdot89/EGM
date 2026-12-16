@@ -446,6 +446,40 @@ function K.inset(name, parent, x, y, w, h)
   f:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
   return f
 end
+-- a gold glow over a button: mode nil (off), "steady", or "pulse". round = a ring (the minimap button), else a bar inset px
+-- in from the edges. One OnUpdate pulses every glow that pulses; it is hidden while none does.
+local pulsing, pulser = {}, nil
+function K.glow(f, mode, inset, round)
+  local t = f._egmGlow
+  if not t then
+    t = f:CreateTexture(nil, "OVERLAY")
+    if round then
+      t:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+      t:SetWidth(round); t:SetHeight(round)
+      t:SetPoint("CENTER", f, "CENTER", 0, 0)
+    else
+      t:SetTexture("Interface\\Buttons\\UI-Listbox-Highlight2")
+      inset = inset or 2
+      t:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset); t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    end
+    if t.SetBlendMode then t:SetBlendMode("ADD") end
+    t:SetVertexColor(1, 0.78, 0.25)
+    t:Hide()
+    f._egmGlow = t
+  end
+  pulsing[t] = (mode == "pulse") or nil
+  if mode then t:Show(); if mode == "steady" then t:SetAlpha(round and 0.6 or 0.35) end else t:Hide() end
+  if not pulser then
+    pulser = CreateFrame("Frame", "EGMGlowPulse", UIParent)
+    local clock = 0
+    pulser:SetScript("OnUpdate", function()
+      clock = clock + (arg1 or 0)
+      local a = 0.18 + 0.47 * (0.5 + 0.5 * math.sin(clock * 4))
+      for g in pairs(pulsing) do g:SetAlpha(a) end
+    end)
+  end
+  if next(pulsing) then pulser:Show() else pulser:Hide() end
+end
 function K.markFilter(btn, on)
   btn._checked = on and true or false
   local tc = K.Skin and K.Skin.C.text or { 1, 0.82, 0 }

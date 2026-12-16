@@ -92,4 +92,22 @@ function M.update()
   build()
   place(char().mmAngle)
   button:Show()
+  M.alert()
+end
+
+-- the market alert (EGM.UI.Browse.alerts): the button pulses while something is new on the guild market and glows steady
+-- while the guild bank buys; the tooltip says which
+local function alertNow() return EGM.UI and EGM.UI.Browse and EGM.UI.Browse.alerts and EGM.UI.Browse.alerts() or { new = 0, bank = 0 } end
+function M.alert()
+  if not (button and EGM.UI and EGM.UI.K and EGM.UI.K.glow) then return end
+  local a = alertNow()
+  EGM.UI.K.glow(button, (a.new > 0 and "pulse") or (a.bank > 0 and "steady") or nil, nil, 50)
+end
+EGM.On("ALERTS", M.alert)
+local addWaiting0 = M.addWaiting
+function M.addWaiting(tip)
+  addWaiting0(tip)
+  local a = alertNow()
+  if a.new > 0 then tip:AddLine(a.new .. " new on the guild market: open Browse to see them", 0.13, 1, 0.13) end
+  if a.bank > 0 then tip:AddLine("The guild bank is buying (" .. a.bank .. (a.bank == 1 and " order" or " orders") .. "): Browse, Sell to Orders", 1, 0.82, 0) end
 end

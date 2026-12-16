@@ -144,6 +144,7 @@ local function selectTab(i)
   setArt((defs[i] and defs[i].art) or DEFAULT_ART[i])
   skinPanels((defs[i] and defs[i].art) or DEFAULT_ART[i])
   skinTabs()
+  if UI._updateTabs then UI._updateTabs() end   -- the Browse tab glows only while another tab is open
   for k = 1, NUM_TABS do
     local d = defs[k]
     if d and d.frame then if k == i then d.frame:Show() else d.frame:Hide() end end
@@ -162,6 +163,11 @@ local function updateTabs()
   for i = 1, NUM_TABS do
     local n = TAB_TODO[i] and todo[TAB_TODO[i]] or 0
     local text = TAB_NAMES[i] .. (n > 0 and (" |cff20ff20(" .. n .. ")|r") or "")
+    if i == 1 and UI.Browse and UI.Browse.alerts then   -- Browse: new on the market (pulse), the guild bank buying (steady)
+      local a = UI.Browse.alerts()
+      if a.new > 0 then text = text .. " |cff20ff20+" .. a.new .. "|r" end
+      if UI.K and UI.K.glow then UI.K.glow(tabs[i], (a.new > 0 and active ~= 1 and "pulse") or (a.bank > 0 and active ~= 1 and "steady") or nil, 8) end
+    end
     if tabText[i] ~= text then
       tabText[i] = text
       tabs[i]:SetText(text)
@@ -171,6 +177,7 @@ local function updateTabs()
   end
 end
 function UI.tabText(i) return tabText[i] end
+UI._updateTabs = updateTabs
 -- tab 8 (Guild Bank) only for guild rank 0 and 1 (EGM.UI.BankAdmin.allowed)
 function UI.tabAllowed(i)
   if i ~= 8 then return true end
@@ -388,6 +395,7 @@ end
 local refreshSoon = EGM.Soon and EGM.Soon(refresh, 0.1) or refresh
 EGM.On("STATE", refreshSoon); EGM.On("ROSTER", refreshSoon); EGM.On("BAGS", refreshSoon); EGM.On("INBOX", refreshSoon); EGM.On("SEND", refreshSoon)
 EGM.On("MAIL_SHOW", refreshSoon); EGM.On("MAIL_CLOSED", refreshSoon)
+EGM.On("ALERTS", function() if frame and frame:IsShown() then updateTabs() end end)   -- the Browse tab's glow only
 
 -- tabs that loaded before this file
 if EGM.PendingTabs then

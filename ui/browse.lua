@@ -603,21 +603,115 @@ local function keepSelection()
   if id then take(nil) end
 end
 
+-- Counts and "new" on the view buttons (user: "All of them should alert when new stuff has been added to the lists add a glow
+-- over them ... It should be clear to them we are buying stuff!"). Entries fall in four groups: buy, craft, sale (members) and
+-- bank (the bank's listings). Each group remembers per character the newest entry seen (EGM_CharDB ui.seenAt); entries of
+-- others created after it are new. Opening a view marks its groups seen. Worked out once per update, not per frame.
+local VIEW_GROUPS = { all = { "buy", "craft", "sale", "bank" }, buy = { "buy" }, craft = { "craft" }, sale = { "sale", "bank" }, bank = { "bank" } }
+local function viewInfo(markOpen)   -- markOpen: Browse is on screen, so the open view counts as seen
+  local g = { buy = {}, craft = {}, sale = {}, bank = {} }   -- per group: count, and the created times of others' entries
+  local count = { buy = 0, craft = 0, sale = 0, bank = 0 }
+  local newest = {}
+  local bankBuying = 0
+  local function add(grp, created, own)
+    count[grp] = count[grp] + 1
+    if not own and created then
+      table.insert(g[grp], created)
+      if not newest[grp] or created > newest[grp] then newest[grp] = created end
+    end
+  end
+  local list = EGM.Orders and EGM.Orders.list() or {}
+  for i = 1, table.getn(list) do
+    local o = list[i]
+    if o.state == "open" and num(o.open, 0) > 0 and EGM.Orders.visibleTo(o, me()) then
+      add(o.craft and "craft" or "buy", o.created, o.buyer == me())
+      if not o.craft and o.buyer ~= me() and EGM.Bank and EGM.Bank.listed and EGM.Bank.listed(o.buyer) then bankBuying = bankBuying + 1 end
+    end
+  end
+  local ls = EGM.Listings and EGM.Listings.list() or {}
+  for i = 1, table.getn(ls) do
+    local l = ls[i]
+    if l.state == "open" and num(l.avail, 0) > 0 then add(EGM.Bank.official(l) and "bank" or "sale", l.created, l.seller == me()) end
+  end
+  -- what was seen: the first time a group is met, everything up to now counts as seen
+  local c = EGM.DB and EGM.DB.char
+  local seen = {}
+  if c then c.ui = c.ui or {}; c.ui.seenAt = c.ui.seenAt or {}; seen = c.ui.seenAt end
+  for grp in pairs(count) do
+    if not seen[grp] then seen[grp] = math.max(newest[grp] or 0, time()) end
+  end
+  local open = markOpen and VIEW_GROUPS[B.filter.view]
+  if open then for i = 1, table.getn(open) do local grp = open[i]; if newest[grp] and newest[grp] > seen[grp] then seen[grp] = newest[grp] end end end
+  local fresh_ = {}
+  for grp, times in pairs(g) do
+    local n = 0
+    for i = 1, table.getn(times) do if times[i] > seen[grp] then n = n + 1 end end
+    fresh_[grp] = n
+  end
+  local out = { bankBuying = bankBuying }
+  for v, grps in pairs(VIEW_GROUPS) do
+    local n, nn = 0, 0
+    for i = 1, table.getn(grps) do n = n + count[grps[i]]; nn = nn + fresh_[grps[i]] end
+    out[v] = { n = n, new = nn }
+  end
+  return out
+end
+
+-- the glow over a view button (K.glow): new entries pulse, the bank buying glows steady
+local function setGlow(b, mode) K.glow(b, mode, 2) end
+-- a coin on Sell to Orders while the guild bank buys
+local function setCoin(b, on)
+  if not b._coin then
+    local t = b:CreateTexture(nil, "OVERLAY")
+    t:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t:SetWidth(14); t:SetHeight(14)
+    t:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+    b._coin = t
+  end
+  if on then b._coin:Show() else b._coin:Hide() end
+end
+-- the same alert for the Browse tab and the minimap button (frame.lua, minimap.lua): new entries in all views, bank buy
+-- orders. Kept up to date while the window is closed too: worked out once a second at most after the market changed.
+local alerts = { new = 0, bank = 0 }
+function P.alerts() return alerts end
+function P.setAlerts(info)
+  local nw, bk = info.all and info.all.new or 0, info.bankBuying or 0
+  if nw == alerts.new and bk == alerts.bank then return end
+  alerts = { new = nw, bank = bk }
+  EGM.Fire("ALERTS", alerts)
+end
+local recalc = function()
+  if not (EGM.DB and EGM.DB.char and EGM.Orders and EGM.Bank) then return end
+  P.setAlerts(viewInfo(B.frame and B.frame:IsVisible() and true or false))
+end
+local recalcSoon = EGM.Soon and EGM.Soon(recalc, 1) or recalc
+EGM.On("STATE", recalcSoon); EGM.On("ROSTER", recalcSoon)
+
 update = function()
   if not (B.frame and W.reset) then return end -- still being built
   local inc = isIncoming()
-  local n, nb = 0, 0
+  local n = 0
   do
     local l = EGM.Mail and EGM.Mail.incoming and EGM.Mail.incoming() or {}
     for i = 1, table.getn(l) do if l[i].hasItem ~= false then n = n + 1 end end
-    local ls = EGM.Listings and EGM.Listings.list() or {}
-    for i = 1, table.getn(ls) do if ls[i].state == "open" and num(ls[i].avail, 0) > 0 and EGM.Bank.official(ls[i]) then nb = nb + 1 end end
   end
+  local info = viewInfo(B.frame:IsVisible())
+  P.setAlerts(info)
+  B.viewInfo = info
   for i = 1, table.getn(VIEWS) do
-    local b = W.views[i]
-    K.markFilter(b, B.filter.view == VIEWS[i][1])
-    if VIEWS[i][1] == "incoming" then b._label:SetText("Incoming C.O.D. (" .. n .. ")") end
-    if VIEWS[i][1] == "bank" then b._label:SetText(BANK_NAME .. " (" .. nb .. ")") end
+    local b, v = W.views[i], VIEWS[i][1]
+    K.markFilter(b, B.filter.view == v)
+    if v == "incoming" then
+      b._label:SetText("Incoming C.O.D. (" .. n .. ")")
+      setGlow(b, n > 0 and B.filter.view ~= v and "steady" or nil)
+    else
+      local x = info[v]
+      local bank = v == "buy" and info.bankBuying > 0
+      b._label:SetText((v == "bank" and BANK_NAME or VIEWS[i][2]) .. " (" .. x.n .. ")" .. (x.new > 0 and (" |cff20ff20+" .. x.new .. "|r") or ""))
+      setGlow(b, (x.new > 0 and "pulse") or (bank and "steady") or nil)
+      if v == "buy" then setCoin(b, bank) end
+    end
   end
   W.online.sync(); W.only.sync(); W.own.sync()
   B.orders = collect()
@@ -708,7 +802,15 @@ local function buildLeft(f)
   for i = 1, table.getn(VIEWS) do
     local v, title = VIEWS[i][1], VIEWS[i][2]
     local b = EGM.UI.filterButton(f, "EGMFrameBrowseView" .. i, title, prev, prev and 0 or 23, prev and -2 or -105, function() setView(v) end)
-    b:SetScript("OnEnter", function() K.tip(b, "ANCHOR_RIGHT", { title = title, help = VIEW_TIP[v] }) end)
+    b:SetScript("OnEnter", function()
+      local x, lines = B.viewInfo and B.viewInfo[v], {}
+      if x and x.new > 0 then table.insert(lines, { x.new .. " new since you last looked. Open it to see them.", 0.13, 1, 0.13 }) end
+      if v == "buy" and B.viewInfo and B.viewInfo.bankBuying > 0 then
+        table.insert(lines, { "The guild bank is buying: " .. B.viewInfo.bankBuying .. " order" .. (B.viewInfo.bankBuying == 1 and "" or "s") ..
+          ". Deliver by C.O.D. and get paid.", 1, 0.82, 0 })
+      end
+      K.tip(b, "ANCHOR_RIGHT", { title = title, help = VIEW_TIP[v], lines = lines })
+    end)
     b:SetScript("OnLeave", K.hideTip)
     W.views[i] = b
     prev = b
