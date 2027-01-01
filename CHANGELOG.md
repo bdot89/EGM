@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 - 2027-01-01 (guild bank error fixed)
+
+- **Fixed: "bank.lua:18: attempt to perform arithmetic on field 'huge'".** Guild bank discounts used a value the 1.12 client does not have, so players without another addon that adds it got this error and no bank prices. Since 0.3.0.
+
 ## 0.4.1 - 2027-01-01 (guild bank alerts)
 
 - **Guild bank alerts.** Every 45 minutes a `[Guild Bank]` chat line, in turn: what the bank is buying, what guildmates want, orders ending within a day, what the bank has for sale, and how-to tips for selling to and buying from the bank. Built from EGM's own synced data, so it needs no one online. Option "Guild bank alerts" under Chat Notices; `/egm tips now` shows one, `/egm tips off` turns them off.

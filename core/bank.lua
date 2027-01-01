@@ -15,7 +15,7 @@ Bk.MAX_AGE = 3 * 86400    -- newest aux day may be this old, else the bank does 
 local function char() return (EGM.DB and EGM.DB.char) or {} end
 local function int(v, lo, hi)
   v = tonumber(v)
-  if not v or v ~= v or v == math.huge or v == -math.huge or v ~= math.floor(v) or v < lo or v > hi then return nil end
+  if not v or v ~= v or v < lo or v > hi or v ~= math.floor(v) then return nil end
   return v
 end
 

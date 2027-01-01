@@ -20,6 +20,10 @@ Every tab and every workflow step by step, with pictures.
 > guild, and every trade is a normal C.O.D. mail that you can see in your mailbox. If something does not work as
 > intended, your guild mates can send the gold or items back - that is what the guild is for. Feedback is welcome.
 
+## What's new in 0.4.2 · 2027-01-01: guild bank error fixed
+
+- **Fixed: "bank.lua:18: attempt to perform arithmetic on field 'huge'".** Guild bank discounts used a value the 1.12 client does not have, so players without another addon that adds it got this error and no bank prices. Since 0.3.0.
+
 ## What's new in 0.4.1 · 2027-01-01: guild bank alerts
 
 - **Guild bank alerts.** Every 45 minutes a `[Guild Bank]` line in your own chat window: what the bank buys and sells, what guildmates want, orders ending within a day, and how-to tips. Turn them off under Options > Chat Notices or with `/egm tips off`; `/egm tips now` shows one.
