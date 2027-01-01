@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 - 2027-01-01 (guild bank alerts)
 
 - **Guild bank alerts.** Every 45 minutes a `[Guild Bank]` chat line, in turn: what the bank is buying, what guildmates want, orders ending within a day, what the bank has for sale, and how-to tips for selling to and buying from the bank. Built from EGM's own synced data, so it needs no one online. Option "Guild bank alerts" under Chat Notices; `/egm tips now` shows one, `/egm tips off` turns them off.
 
