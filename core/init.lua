@@ -35,6 +35,8 @@ SlashCmdList["EGM"] = function(msg)
     if EGM.Route and EGM.Route.slash then EGM.Route.slash((string.gsub(msg, "^%s*route%s*", ""))) end
   elseif string.find(msg, "^%s*bank") then
     if EGM.Bank and EGM.Bank.slash then EGM.Bank.slash((string.gsub(msg, "^%s*bank%s*", ""))) end
+  elseif string.find(msg, "^%s*tips") then
+    if EGM.Tips and EGM.Tips.slash then EGM.Tips.slash((string.gsub(msg, "^%s*tips%s*", ""))) end
   elseif string.find(msg, "^%s*options") then
     if EGM.Options and EGM.Options.show then EGM.Options.show() end
   elseif EGM.UI and EGM.UI.toggle then

@@ -14,9 +14,10 @@ O.groups = {
     { key = "statTips", label = "Guild market numbers in tooltips", tip = "Last guild price, waiting time, demand and the like. Hold Shift to see them in any case." },
     { key = "tooltip", label = "Guild orders in item tooltips", tip = "Open guild orders and items for sale in the tooltip of every item (bags, bank, vendor, mail, auction, chat)." },
   } },
-  { name = "Chat Notices", x = 40, y = -200, rows = {
+  { name = "Chat Notices", x = 40, y = -190, rows = {
     { key = "notifyDeliverable", label = "New orders you can deliver", tip = "A chat line when a guildmate orders something you carry, have in the bank or can craft." },
     { key = "notifyTrade", label = "Offers, purchases, materials", tip = "A chat line for offers on your orders, answers to your offers, purchases from your listings and materials sent to you." },
+    { key = "notifyBank", label = "Guild bank alerts", tip = "Every 45 minutes a chat line about the guild bank: what it buys, what guildmates want, what ends soon, what it sells, and how to use it. /egm tips now shows one." },
     { key = "notifySound", label = "Sound with chat notices" },
   } },
   { name = "Mailbox", x = 430, y = -84, rows = {
@@ -28,7 +29,7 @@ O.groups = {
   { name = "Display", x = 430, y = -226, rows = {
     { key = "minimap", label = "Minimap button" },
   } },
-  { name = "Guild Bank", x = 40, y = -304, rows = {
+  { name = "Guild Bank", x = 40, y = -314, rows = {
     { key = "bankOn", label = "This character is the guild bank", tip = "Its listings carry the discount per guild rank below; members pay the price of their rank. Set discounts with /egm bank rank <0-9> <percent>; /egm bank shows them. The discounts are shared by every bank character on this account in this guild." },
     { key = "bankAuto", label = "Run the mailbox by itself", tip = "Guild bank only. At an open mailbox, without a click: takes gold and item mails (never pays a C.O.D.), delivers every purchase it has in its bags by C.O.D. and mails each buyer a list of their orders. /egm bank status shows what was left." },
   } },
@@ -104,7 +105,7 @@ function O.build(f)
       table.insert(parts, cb)
     end
   end
-  W.bankLabel = K.label(f, "GameFontHighlightSmall", 48, -380, bankText(), 360, "EGMOptionsBankLabel")
+  W.bankLabel = K.label(f, "GameFontHighlightSmall", 48, -388, bankText(), 360, "EGMOptionsBankLabel")
   table.insert(W.groupParts["Guild Bank"], W.bankLabel)
   -- Display: size slider and window reset
   local x, y = 438, -280

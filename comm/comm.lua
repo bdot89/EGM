@@ -432,6 +432,7 @@ function C.update(dt)
     local now = GetTime()
     if started then W.update(now) end
     C.updateTick(now)
+    if EGM.Tips and EGM.Tips.update then EGM.Tips.update(now) end
     if started and loginAt and now >= loginAt then
         loginAt = nil; hello("HI"); electionAt = now + 3; firstElection = true
     end

@@ -4,7 +4,7 @@ local DB = {}
 EGM.DB = DB
 
 local CHAR_DEFAULTS = { whisper = true, autopay = false, openAtMailbox = false, minimap = true, tooltip = true, confirmDeliver = true,
-  notifyDeliverable = true, notifyTrade = true, notifySound = true, helpTips = true, statTips = false }
+  notifyDeliverable = true, notifyTrade = true, notifySound = true, notifyBank = true, helpTips = true, statTips = false }
 DB.defaults = CHAR_DEFAULTS
 
 -- usable before VARIABLES_LOADED (tests, early calls); init() swaps in the saved tables

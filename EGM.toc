@@ -43,4 +43,5 @@ ui\bankadmin.lua
 ui\minimap.lua
 ui\itemtip.lua
 core\notify.lua
+core\tips.lua
 core\init.lua
